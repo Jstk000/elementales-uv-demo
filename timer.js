@@ -11,6 +11,9 @@
   let totalMs = 0;
   let interval = null;
   let audio = null;
+  let fallbackAudio = null;
+  let fallbackUrls = null;
+  let fallbackSeq = 0;
   let lastClock = '';
   let lastDocTitle = BASE_TITLE;
 
@@ -95,26 +98,200 @@
     });
   }
 
-  function playNote(freq, startOffset, length) {
-    if (!audio || audio.state !== 'running') return;
-    const now = audio.currentTime + startOffset;
-    const osc = audio.createOscillator();
-    const gain = audio.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, now);
-    gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.02);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + length);
-    osc.connect(gain).connect(audio.destination);
-    osc.start(now);
-    osc.stop(now + length + 0.02);
+  // Synthesize crisp in-memory 16-bit PCM WAV fallback (100% offline, CSP media-src blob:)
+  function buildWavBlobUrl(notes) {
+    const sampleRate = 22050;
+    const totalSec = notes.reduce((max, n) => Math.max(max, n.offset + n.dur), 0) + 0.08;
+    const numSamples = Math.max(1, Math.ceil(sampleRate * totalSec));
+    const buffer = new ArrayBuffer(44 + numSamples * 2);
+    const view = new DataView(buffer);
+    const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+
+    writeStr(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples * 2, true);
+    writeStr(8, 'WAVE');
+    writeStr(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    writeStr(36, 'data');
+    view.setUint32(40, numSamples * 2, true);
+
+    for (let i = 0; i < numSamples; i++) {
+      const t = i / sampleRate;
+      let sample = 0;
+      for (const n of notes) {
+        const dt = t - n.offset;
+        if (dt < 0 || dt > n.dur) continue;
+        const attack = Math.min(1, dt / 0.015);
+        const decay = Math.exp(-dt * (4.2 / n.dur));
+        const env = attack * decay * (n.amp || 0.36);
+        sample += env * (0.78 * Math.sin(2 * Math.PI * n.freq * dt) + 0.22 * Math.sin(2 * Math.PI * n.freq * 2 * dt));
+      }
+      const clamped = Math.max(-0.95, Math.min(0.95, sample));
+      view.setInt16(44 + i * 2, Math.round(clamped * 32767), true);
+    }
+
+    return URL.createObjectURL(new Blob([buffer], { type: 'audio/wav' }));
+  }
+
+  const BLOCK_NOTES = [
+    { freq: 587.33, offset: 0, dur: 0.28, amp: 0.36 },
+    { freq: 783.99, offset: 0.22, dur: 0.36, amp: 0.38 },
+    { freq: 587.33, offset: 0.66, dur: 0.28, amp: 0.36 },
+    { freq: 783.99, offset: 0.88, dur: 0.42, amp: 0.38 }
+  ];
+
+  const FINISH_NOTES = [
+    { freq: 523.25, offset: 0, dur: 0.26, amp: 0.36 },
+    { freq: 659.25, offset: 0.2, dur: 0.26, amp: 0.36 },
+    { freq: 783.99, offset: 0.4, dur: 0.4, amp: 0.4 },
+    { freq: 1046.5, offset: 0.72, dur: 0.55, amp: 0.38 }
+  ];
+
+  const PING_NOTES = [
+    { freq: 659.25, offset: 0, dur: 0.22, amp: 0.34 },
+    { freq: 880.0, offset: 0.15, dur: 0.28, amp: 0.34 }
+  ];
+
+  function ensureFallbackAudio() {
+    if (fallbackUrls) return;
+    try {
+      fallbackUrls = {
+        silent: buildWavBlobUrl([{ freq: 440, offset: 0, dur: 0.02, amp: 0.0001 }]),
+        block: buildWavBlobUrl(BLOCK_NOTES),
+        finish: buildWavBlobUrl(FINISH_NOTES),
+        ping: buildWavBlobUrl(PING_NOTES)
+      };
+      fallbackAudio = new Audio();
+      fallbackAudio.preload = 'auto';
+    } catch {
+      fallbackUrls = null;
+      fallbackAudio = null;
+    }
+  }
+
+  function unlockAudio() {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) {
+        if (!audio || audio.state === 'closed') {
+          audio = new Ctx();
+        }
+        if (audio.state !== 'running') {
+          audio.resume().catch(() => {});
+        }
+        // Play a 1-sample silent buffer inside user gesture so iOS Safari / mobile Chrome unlock Web Audio
+        const silentBuf = audio.createBuffer(1, 1, audio.sampleRate || 22050);
+        const src = audio.createBufferSource();
+        src.buffer = silentBuf;
+        src.connect(audio.destination);
+        src.start(0);
+      }
+    } catch {}
+
+    try {
+      ensureFallbackAudio();
+      if (fallbackAudio && fallbackUrls && fallbackAudio.paused) {
+        const seq = ++fallbackSeq;
+        fallbackAudio.src = fallbackUrls.silent;
+        fallbackAudio.volume = 0.001;
+        const p = fallbackAudio.play();
+        if (p && typeof p.then === 'function') {
+          p.then(() => {
+            if (seq !== fallbackSeq) return;
+            fallbackAudio.pause();
+            fallbackAudio.currentTime = 0;
+            fallbackAudio.volume = 1;
+          }).catch(() => {});
+        }
+      }
+    } catch {}
+  }
+
+  function scheduleWebAudioNotes(notes) {
+    if (!audio || audio.state !== 'running') return false;
+    const base = audio.currentTime + 0.015;
+    for (const n of notes) {
+      const start = base + n.offset;
+      const osc = audio.createOscillator();
+      const overtone = audio.createOscillator();
+      const gain = audio.createGain();
+      const overGain = audio.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, start);
+      overtone.type = 'triangle';
+      overtone.frequency.setValueAtTime(n.freq * 2, start);
+
+      const peak = n.amp || 0.36;
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.linearRampToValueAtTime(peak, start + 0.018);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + n.dur);
+
+      overGain.gain.setValueAtTime(0.22, start);
+
+      osc.connect(gain);
+      overtone.connect(overGain).connect(gain);
+      gain.connect(audio.destination);
+
+      osc.start(start);
+      overtone.start(start);
+      osc.stop(start + n.dur + 0.03);
+      overtone.stop(start + n.dur + 0.03);
+    }
+    return true;
+  }
+
+  function playFallbackWav(kind) {
+    try {
+      ensureFallbackAudio();
+      if (!fallbackAudio || !fallbackUrls || !fallbackUrls[kind]) return;
+      fallbackSeq++;
+      fallbackAudio.pause();
+      fallbackAudio.src = fallbackUrls[kind];
+      fallbackAudio.currentTime = 0;
+      fallbackAudio.volume = 1;
+      const p = fallbackAudio.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {}
+  }
+
+  function playChime(kind, ignoreMute = false) {
+    if (!ignoreMute && prefs.muted) return;
+    const notes = kind === 'finish' ? FINISH_NOTES : kind === 'ping' ? PING_NOTES : BLOCK_NOTES;
+
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && (!audio || audio.state === 'closed')) {
+        audio = new Ctx();
+      }
+      if (audio) {
+        if (audio.state === 'running') {
+          if (scheduleWebAudioNotes(notes)) return;
+        } else {
+          // Resume suspended/interrupted context instead of silently dropping the chime
+          audio.resume().then(() => {
+            if (!scheduleWebAudioNotes(notes)) {
+              playFallbackWav(kind);
+            }
+          }).catch(() => {
+            playFallbackWav(kind);
+          });
+          return;
+        }
+      }
+    } catch {}
+
+    playFallbackWav(kind);
   }
 
   function tone(finished) {
-    if (prefs.muted || !audio || audio.state !== 'running') return;
-    playNote(523.25, 0, 0.22);
-    playNote(659.25, 0.18, 0.26);
-    if (finished) playNote(783.99, 0.36, 0.34);
+    playChime(finished ? 'finish' : 'block', false);
   }
 
   function paintDaily() {
@@ -276,10 +453,7 @@
     }
 
     if (state === 'ended') reset();
-    try {
-      audio ??= new (window.AudioContext || window.webkitAudioContext)();
-      audio.resume().catch(() => {});
-    } catch {}
+    unlockAudio();
 
     deadline = Date.now() + left;
     state = 'running';
@@ -311,7 +485,24 @@
     prefs.muted = !prefs.muted;
     savePrefs();
     paintMute();
+    if (!prefs.muted) {
+      unlockAudio();
+      playChime('ping', true);
+    }
   });
+
+  const testSoundBtn = byId('testSound');
+  if (testSoundBtn) {
+    testSoundBtn.addEventListener('click', () => {
+      if (prefs.muted) {
+        prefs.muted = false;
+        savePrefs();
+        paintMute();
+      }
+      unlockAudio();
+      playChime('block', true);
+    });
+  }
 
   SETTINGS.forEach(id => {
     byId(id).addEventListener('change', () => {
@@ -321,7 +512,12 @@
     });
   });
 
-  document.addEventListener('visibilitychange', tick);
+  document.addEventListener('visibilitychange', () => {
+    if (state === 'running' && audio && audio.state !== 'running') {
+      audio.resume().catch(() => {});
+    }
+    tick();
+  });
 
   paintDaily();
   paintMute();

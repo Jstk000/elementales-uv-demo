@@ -1,4 +1,4 @@
-const CACHE_NAME = 'elementales-uv-v1.8.0';
+const CACHE_NAME = 'elementales-uv-v1.8.1';
 const PRECACHE_URLS = [
   './',
   './index.html',

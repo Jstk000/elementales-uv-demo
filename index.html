@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; manifest-src 'self'; connect-src 'self' https://cdn.jsdelivr.net blob: data:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; font-src 'self'; img-src 'self' blob: data:; media-src blob:; manifest-src 'self'; connect-src 'self' https://cdn.jsdelivr.net blob: data:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <!-- LABORATORIO PERSONAL (Jstk000): eliminar esta etiqueta noindex al pasar al repositorio oficial elementalesuv/elementalesuv -->
   <meta name="robots" content="noindex">
@@ -343,6 +343,7 @@
           <button class="btn" id="skip" type="button" hidden>Saltar bloque</button>
           <button class="btn" id="reset" type="button">Reiniciar</button>
           <button class="text-btn" id="mute" type="button" aria-pressed="false">Sonido: sí</button>
+          <button class="text-btn" id="testSound" type="button">Probar sonido</button>
         </div>
 
         <p class="pomo-plan" id="plan"></p>
