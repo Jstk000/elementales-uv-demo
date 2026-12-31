@@ -1,4 +1,4 @@
-const CACHE_NAME = 'elementales-uv-v1.7.2';
+const CACHE_NAME = 'elementales-uv-v1.8.0';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -15,7 +15,17 @@ const PRECACHE_URLS = [
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './logo.png'
+  './logo.png',
+  './fonts/bricolage-600-latin.woff2',
+  './fonts/bricolage-600-latin-ext.woff2',
+  './fonts/bricolage-700-latin.woff2',
+  './fonts/bricolage-700-latin-ext.woff2',
+  './fonts/dm-sans-400-latin.woff2',
+  './fonts/dm-sans-400-latin-ext.woff2',
+  './fonts/dm-sans-500-latin.woff2',
+  './fonts/dm-sans-500-latin-ext.woff2',
+  './fonts/dm-sans-700-latin.woff2',
+  './fonts/dm-sans-700-latin-ext.woff2'
 ];
 
 self.addEventListener('install', event => {

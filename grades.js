@@ -5,7 +5,6 @@
   const DEFAULT_RULES = { direct: '4,0', eligible: '3,0', rounding: 'yes', examWeight: '', finalTarget: '4,0' };
   const MAX_COURSES = 40;
   const MAX_ROWS = 40;
-  const MAX_IMPORT_BYTES = 262144;
 
   const EXAMPLE_ROWS = [
     ['Taller 1', '10', 'real', '5,0'],
@@ -105,7 +104,7 @@
   const getActiveCourse = () => state.courses.find(c => c.id === state.activeId) || state.courses[0];
   const saveState = () => storage.set(STORAGE_KEY, JSON.stringify(state));
 
-  // Exact integer arithmetic
+  // Exact integer arithmetic (thousandths of grade, hundredths of percent)
   const fmt = (value, digits = 3) => value.toLocaleString('es-CL', { maximumFractionDigits: digits });
   const gradeText = value => value.toFixed(1).replace('.', ',');
 
@@ -151,11 +150,13 @@
     if (![direct, eligible, finalTarget].every(gradeValid) || eligible >= direct) {
       return {
         status: 'error',
+        isProjected: false,
         badge: 'Revisión',
         title: 'Revisa las reglas del ramo.',
         summaryLine: 'Reglas por corregir',
         lines: ['Usa mínimos de 1,0 a 7,0 con un decimal (el mínimo de examen debe ser menor al de eximición).'],
-        evaluatedPct: 0,
+        knownPct: 0,
+        simulatedPct: 0,
         assignedPct: 0
       };
     }
@@ -163,11 +164,13 @@
     if (exam !== null && !(exam > 0 && exam <= 10000)) {
       return {
         status: 'error',
+        isProjected: false,
         badge: 'Revisión',
         title: 'Revisa la ponderación del examen.',
         summaryLine: 'Ponderación inválida',
         lines: ['Ingresa un porcentaje entre 1 y 100 % en «Reglas del ramo».'],
-        evaluatedPct: 0,
+        knownPct: 0,
+        simulatedPct: 0,
         assignedPct: 0
       };
     }
@@ -193,11 +196,13 @@
       if (!(pct > 0 && pct <= 10000)) {
         return {
           status: 'error',
+          isProjected: false,
           badge: 'Revisión',
           title: 'Revisa la ponderación de la evaluación ' + (i + 1) + '.',
           summaryLine: 'Falta ponderación',
           lines: ['Ingresa un porcentaje mayor que 0 con hasta dos decimales.'],
-          evaluatedPct: Math.min(100, (known + simulated) / 100),
+          knownPct: Math.min(100, known / 100),
+          simulatedPct: Math.min(100, simulated / 100),
           assignedPct: Math.min(100, assigned / 100)
         };
       }
@@ -209,11 +214,13 @@
       if (!gradeValid(mark)) {
         return {
           status: 'error',
+          isProjected: false,
           badge: 'Revisión',
           title: 'Revisa la nota de la evaluación ' + (i + 1) + '.',
           summaryLine: 'Nota fuera de rango',
           lines: ['Ingresa una nota entre 1,0 y 7,0 (o déjala vacía si está pendiente).'],
-          evaluatedPct: Math.min(100, (known + simulated) / 100),
+          knownPct: Math.min(100, known / 100),
+          simulatedPct: Math.min(100, simulated / 100),
           assignedPct: Math.min(100, assigned / 100)
         };
       }
@@ -226,32 +233,38 @@
     if (assigned > 10000) {
       return {
         status: 'error',
+        isProjected: false,
         badge: 'Revisión',
         title: 'Las ponderaciones superan el 100 %.',
         summaryLine: 'Suma ' + fmt(assigned / 100) + ' %',
         lines: ['Ajusta los porcentajes para no exceder el 100 %.'],
-        evaluatedPct: Math.min(100, (known + simulated) / 100),
+        knownPct: Math.min(100, known / 100),
+        simulatedPct: Math.min(100, simulated / 100),
         assignedPct: 100
       };
     }
 
     if (!assigned) {
-      const lines = ['También puedes cargar un ejemplo o traer ramos desde la Malla.'];
+      const lines = ['También puedes cargar un ejemplo o importar tus notas desde APPTUI UV.'];
       if (incompleteNames.length) lines.unshift('Falta ponderación (%) para: ' + incompleteNames.join(', ') + '.');
       return {
         status: 'neutral',
+        isProjected: false,
         badge: 'Sin datos',
         title: 'Ingresa la ponderación de tu primera evaluación.',
         summaryLine: 'Sin evaluaciones',
         lines,
-        evaluatedPct: 0,
+        knownPct: 0,
+        simulatedPct: 0,
         assignedPct: 0
       };
     }
 
     const remaining = 10000 - known - simulated;
-    const evaluatedPct = (known + simulated) / 100;
-    const progress = fmt(known / 100) + ' % confirmado · ' + fmt(simulated / 100) + ' % simulado · ' + fmt(remaining / 100) + ' % pendiente.';
+    const knownPct = known / 100;
+    const simulatedPct = simulated / 100;
+    const isProjected = simulated > 0;
+    const progress = fmt(knownPct) + ' % confirmado · ' + fmt(simulatedPct) + ' % simulado · ' + fmt(remaining / 100) + ' % pendiente.';
 
     if (remaining) {
       const needDirect = neededTenths(direct, contribution, remaining, round);
@@ -269,30 +282,32 @@
       }
 
       let status = 'neutral';
-      let badge = 'En curso';
-      let summaryLine = 'Necesitas ' + formatNeeded(needDirect) + ' en ' + fmt(remaining / 100) + ' %';
+      let badge = isProjected ? 'Proyección · En curso' : 'En curso';
+      let summaryLine = (isProjected ? 'Proy. · ' : '') + 'Necesitas ' + formatNeeded(needDirect) + ' en ' + fmt(remaining / 100) + ' %';
 
       if (needDirect <= 10) {
         status = 'ok';
-        badge = '✓ Asegurado';
-        summaryLine = 'Eximición asegurada';
+        badge = isProjected ? 'Proyección · Asegurado' : '✓ Asegurado';
+        summaryLine = isProjected ? 'Proyección: eximición asegurada' : 'Eximición asegurada';
       } else if (needEligible > 70) {
         status = 'danger';
-        badge = '✕ Sin alcance';
-        summaryLine = 'No alcanza examen';
+        badge = isProjected ? 'Proyección · Sin alcance' : '✕ Sin alcance';
+        summaryLine = isProjected ? 'Proyección: no alcanza examen' : 'No alcanza examen';
       } else if (needDirect > 70) {
         status = 'warn';
-        badge = '! A examen';
-        summaryLine = 'Examen: mín. ' + formatNeeded(needEligible);
+        badge = isProjected ? 'Proyección · Examen' : '! A examen';
+        summaryLine = (isProjected ? 'Proy. · ' : '') + 'Examen: mín. ' + formatNeeded(needEligible);
       }
 
       return {
         status,
+        isProjected,
         badge,
-        title: 'Promedio necesario en lo pendiente',
+        title: (isProjected ? 'Proyección · ' : '') + 'Promedio necesario en lo pendiente',
         summaryLine,
         lines,
-        evaluatedPct,
+        knownPct,
+        simulatedPct,
         assignedPct: assigned / 100
       };
     }
@@ -301,45 +316,51 @@
     const rounded = Math.floor((contribution + 500000) / 1000000) / 10;
     const pass = contribution >= threshold(direct, round) * 10000;
     const qualifies = contribution >= threshold(eligible, round) * 10000;
-    const displayGrade = round ? gradeText(rounded) : fmt(raw, 2);
+    const displayGrade = round ? gradeText(rounded) : fmt(raw, 3);
     const lines = [
       progress,
       'Promedio ponderado: ' + fmt(raw, 7) + (round ? ' → ' + gradeText(rounded) + ' al redondear.' : '.')
     ];
 
     let status = pass ? 'ok' : qualifies ? 'warn' : 'danger';
-    let badge = pass ? '✓ Eximido' : qualifies ? '! Examen' : '✕ Sin examen';
-    let summaryLine = 'Prom. ' + displayGrade + (simulated ? ' (sim.)' : '');
+    let baseBadge = pass ? '✓ Eximido' : qualifies ? '! Examen' : '✕ Sin examen';
+    let summaryLine = (isProjected ? 'Proy. ' : 'Prom. ') + displayGrade;
 
     if (!pass && qualifies && exam !== null) {
       const numerator = threshold(finalTarget, round) * 100000000 - contribution * (10000 - exam);
       const tenths = Math.ceil(numerator / (exam * 1000000));
       if (tenths > 70) {
         status = 'danger';
-        badge = '✕ Inalcanzable';
-        summaryLine = 'Prom. ' + displayGrade + ' · Meta fuera de alcance';
+        baseBadge = '✕ Inalcanzable';
+        summaryLine = (isProjected ? 'Proy. ' : 'Prom. ') + displayGrade + ' · Fuera de alcance';
         lines.push('La meta final (' + settings.finalTarget + ') queda fuera de alcance con este porcentaje de examen.');
       } else {
         const minExam = gradeText(Math.max(10, tenths) / 10);
-        summaryLine = 'Prom. ' + displayGrade + ' · Examen mín. ' + minExam;
+        summaryLine = (isProjected ? 'Proy. ' : 'Prom. ') + displayGrade + ' · Examen mín. ' + minExam;
         lines.push('Nota mínima en el examen (' + settings.examWeight + ' %): ' + minExam + '.');
       }
     } else if (!pass && qualifies) {
       lines.push('Configura el % de examen en «Reglas del ramo» para calcular la nota necesaria.');
     }
 
+    if (isProjected) {
+      lines.push('Resultado proyectado: incluye un ' + fmt(simulatedPct) + ' % simulado (aún no confirmado).');
+    }
+
     if (incompleteNames.length) {
       lines.push('Sin ponderación aún: ' + incompleteNames.join(', ') + '.');
     }
 
-    const title = (simulated ? 'Simulación · ' : '') + (pass ? 'Te eximes' : qualifies ? 'Vas a examen' : 'Sin derecho a examen');
+    const title = (isProjected ? 'Proyección · ' : '') + (pass ? 'Te eximes' : qualifies ? 'Vas a examen' : 'Sin derecho a examen');
     return {
       status,
-      badge: (simulated ? 'Sim. · ' : '') + badge,
+      isProjected,
+      badge: (isProjected ? 'Proyección · ' : '') + baseBadge,
       title,
       summaryLine,
       lines,
-      evaluatedPct: 100,
+      knownPct,
+      simulatedPct,
       assignedPct: 100
     };
   }
@@ -360,24 +381,36 @@
     if (!withData && state.courses.length === 1 && isBlankCourse(state.courses[0])) {
       return { homeText: 'Sin evaluaciones aún' };
     }
-    const okCount = evaluations.filter(ev => ev.status === 'ok').length;
-    const warnCount = evaluations.filter(ev => ev.status === 'warn').length;
-    const dangerCount = evaluations.filter(ev => ev.status === 'danger').length;
+    let okReal = 0;
+    let warnReal = 0;
+    let dangerReal = 0;
+    let projected = 0;
+    evaluations.forEach(ev => {
+      if (ev.status === 'error') return;
+      if (ev.isProjected) projected++;
+      else if (ev.status === 'ok') okReal++;
+      else if (ev.status === 'warn') warnReal++;
+      else if (ev.status === 'danger') dangerReal++;
+    });
     const parts = [state.courses.length + (state.courses.length === 1 ? ' ramo' : ' ramos')];
-    if (okCount) parts.push(okCount + ' exim.');
-    if (warnCount) parts.push(warnCount + ' exam.');
-    if (dangerCount) parts.push(dangerCount + ' riesgo');
+    if (okReal) parts.push(okReal + ' exim.');
+    if (warnReal) parts.push(warnReal + ' exam.');
+    if (dangerReal) parts.push(dangerReal + ' riesgo');
+    if (projected) parts.push(projected + (projected === 1 ? ' proyección' : ' proyecciones'));
     return { homeText: parts.join(' · ') };
   }
 
-  // Unified single course strip + compact summary counts (no duplicate overview + tabs)
+  // Unified course strip (ARIA compliant: tablist contains ONLY role="tab" buttons!)
   function renderUnifiedStrip(evaluations) {
     const countsEl = byId('overviewCounts');
     const stripEl = byId('courseStrip');
+    const addBtn = byId('addCourseBtn');
 
-    const counts = { ok: 0, warn: 0, danger: 0, neutral: 0 };
+    const counts = { ok: 0, warn: 0, danger: 0, projected: 0, neutral: 0 };
     evaluations.forEach(ev => {
-      if (ev.status === 'ok') counts.ok++;
+      if (ev.status === 'error') return;
+      if (ev.isProjected) counts.projected++;
+      else if (ev.status === 'ok') counts.ok++;
       else if (ev.status === 'warn') counts.warn++;
       else if (ev.status === 'danger') counts.danger++;
       else counts.neutral++;
@@ -393,6 +426,7 @@
       ['ok', counts.ok + ' eximición'],
       ['warn', counts.warn + ' examen'],
       ['danger', counts.danger + ' riesgo'],
+      ['proj', counts.projected + (counts.projected === 1 ? ' proyección' : ' proyecciones')],
       ['neutral', counts.neutral + ' en curso']
     ].forEach(([cls, text]) => {
       if (text.startsWith('0 ')) return;
@@ -405,16 +439,38 @@
     stripEl.replaceChildren();
     state.courses.forEach((course, idx) => {
       const ev = evaluations[idx];
-      const visualStatus = ev.status === 'error' ? 'danger' : ev.status;
+      const visualStatus = ev.status === 'error' ? 'danger' : ev.isProjected ? 'proj' : ev.status;
+      const isSelected = course.id === state.activeId;
 
       const tab = document.createElement('button');
       tab.type = 'button';
       tab.role = 'tab';
+      tab.id = 'tab-' + course.id;
       tab.className = 'course-card-tab status-' + visualStatus;
-      tab.setAttribute('aria-selected', String(course.id === state.activeId));
+      tab.setAttribute('aria-selected', String(isSelected));
+      tab.setAttribute('aria-controls', 'courseEditorPanel');
+      tab.tabIndex = isSelected ? 0 : -1;
+
       tab.addEventListener('click', () => {
         state.activeId = course.id;
         renderAll();
+      });
+
+      tab.addEventListener('keydown', event => {
+        const tabs = [...stripEl.querySelectorAll('[role="tab"]')];
+        const pos = tabs.indexOf(tab);
+        if (pos < 0) return;
+        let nextPos = null;
+        if (event.key === 'ArrowRight') nextPos = (pos + 1) % tabs.length;
+        else if (event.key === 'ArrowLeft') nextPos = (pos - 1 + tabs.length) % tabs.length;
+        else if (event.key === 'Home') nextPos = 0;
+        else if (event.key === 'End') nextPos = tabs.length - 1;
+        if (nextPos !== null) {
+          event.preventDefault();
+          state.activeId = state.courses[nextPos].id;
+          renderAll();
+          byId('tab-' + state.activeId)?.focus();
+        }
       });
 
       const title = document.createElement('strong');
@@ -431,21 +487,9 @@
       stripEl.append(tab);
     });
 
-    if (state.courses.length < MAX_COURSES) {
-      const addTile = document.createElement('button');
-      addTile.type = 'button';
-      addTile.className = 'course-add-tile';
-      addTile.textContent = '+ Nuevo ramo';
-      addTile.addEventListener('click', () => {
-        const next = makeCourse('Ramo ' + (state.courses.length + 1));
-        state.courses.push(next);
-        state.activeId = next.id;
-        clearUndo();
-        renderAll();
-        byId('courseName').focus();
-        byId('courseName').select();
-      });
-      stripEl.append(addTile);
+    if (addBtn) {
+      addBtn.disabled = state.courses.length >= MAX_COURSES;
+      addBtn.title = state.courses.length >= MAX_COURSES ? 'Límite de 40 ramos alcanzado' : '';
     }
   }
 
@@ -475,18 +519,26 @@
 
     renderUnifiedStrip(evaluations);
 
-    const pct = Math.max(0, Math.min(100, Math.round(current.evaluatedPct)));
-    byId('gradeMeter').value = pct;
-    byId('gradeMeterText').textContent = fmt(current.evaluatedPct, 1) + ' % evaluado · ' + fmt(current.assignedPct, 1) + ' % asignado';
+    // Update dual progress meter: confirmed front bar + confirmed+simulated back bar
+    const knownRounded = Math.max(0, Math.min(100, Math.round(current.knownPct)));
+    const totalSimRounded = Math.max(0, Math.min(100, Math.round(current.knownPct + current.simulatedPct)));
+    byId('gradeMeter').value = knownRounded;
+    const simMeter = byId('gradeSimMeter');
+    if (simMeter) simMeter.value = totalSimRounded;
+
+    byId('gradeMeterText').textContent = current.simulatedPct > 0
+      ? fmt(current.knownPct, 1) + ' % confirmado · ' + fmt(current.simulatedPct, 1) + ' % simulado'
+      : fmt(current.knownPct, 1) + ' % confirmado · ' + fmt(current.assignedPct, 1) + ' % asignado';
 
     const resultEl = byId('result');
-    resultEl.className = 'result status-' + current.status;
+    const panelStatus = current.isProjected && current.status !== 'error' ? 'proj' : current.status;
+    resultEl.className = 'result status-' + panelStatus;
 
     const head = document.createElement('div');
     head.className = 'result-head';
 
     const pill = document.createElement('span');
-    pill.className = 'status-pill ' + (current.status === 'error' ? 'danger' : current.status);
+    pill.className = 'status-pill ' + (current.status === 'error' ? 'danger' : panelStatus);
     pill.textContent = current.badge;
 
     const title = document.createElement('strong');
@@ -602,18 +654,23 @@
       byId(key).value = course.rules[key];
     });
     byId('deleteCourse').textContent = state.courses.length > 1 ? 'Eliminar ramo' : 'Vaciar ramo';
+    const panel = byId('courseEditorPanel');
+    if (panel) panel.setAttribute('aria-labelledby', 'tab-' + course.id);
     renderRows(focusRowIndex);
   }
 
   window.ElementalesGrades = {
+    evaluateCourse,
+    getCourseCount: () => state.courses.length,
+    MAX_COURSES,
     addCourseFromCatalog(courseName) {
       const cleanName = String(courseName || '').trim().slice(0, 60);
-      if (!cleanName) return;
+      if (!cleanName) return { ok: false, error: 'Nombre vacío.' };
       const existing = state.courses.find(c => c.name.toLowerCase() === cleanName.toLowerCase());
       if (existing) {
         state.activeId = existing.id;
         renderAll();
-        return;
+        return { ok: true };
       }
       if (state.courses.length === 1 && isBlankCourse(state.courses[0]) && /^Ramo \d+$/.test(state.courses[0].name)) {
         state.courses[0].name = cleanName;
@@ -622,31 +679,61 @@
         const added = makeCourse(cleanName);
         state.courses.push(added);
         state.activeId = added.id;
+      } else {
+        return { ok: false, error: 'Alcanzaste el límite de 40 ramos guardados.' };
       }
       clearUndo();
       renderAll();
+      return { ok: true };
     },
     importRows(rawRows, mode = 'replace', suggestedName = '') {
       const cleanRows = sanitizeRows(rawRows);
-      if (!cleanRows.length) return;
-      const previous = clone(state);
-      if (mode === 'new' && state.courses.length < MAX_COURSES) {
+      if (!cleanRows.length) return { ok: false, error: 'No hay evaluaciones válidas para importar.' };
+
+      if (mode === 'new') {
+        if (state.courses.length >= MAX_COURSES) {
+          // Strictly refuse overwrite & preserve existing undoEntry!
+          return {
+            ok: false,
+            error: 'Alcanzaste el límite de 40 ramos guardados. Elimina uno o elige «Aplicar al ramo actual».'
+          };
+        }
+        const previous = clone(state);
         const label = String(suggestedName || '').trim().slice(0, 60) || ('Ramo ' + (state.courses.length + 1));
         const created = makeCourse(label, { ...DEFAULT_RULES }, cleanRows);
         state.courses.push(created);
         state.activeId = created.id;
-        showUndo('Se creó «' + created.name + '» con ' + cleanRows.length + ' evaluaciones desde captura.', previous);
-      } else {
-        const active = getActiveCourse();
-        active.rows = cleanRows;
-        if (suggestedName && String(suggestedName).trim()) {
-          active.name = String(suggestedName).trim().slice(0, 60);
-        }
-        showUndo('Se importaron ' + cleanRows.length + ' evaluaciones en «' + (active.name || 'este ramo') + '».', previous);
+        showUndo('Se creó «' + created.name + '» con ' + cleanRows.length + ' evaluaciones.', previous);
+        renderAll();
+        return { ok: true };
       }
+
+      const previous = clone(state);
+      const active = getActiveCourse();
+      active.rows = cleanRows;
+      if (suggestedName && String(suggestedName).trim()) {
+        active.name = String(suggestedName).trim().slice(0, 60);
+      }
+      showUndo('Se importaron ' + cleanRows.length + ' evaluaciones en «' + (active.name || 'este ramo') + '».', previous);
       renderAll();
+      return { ok: true };
     }
   };
+
+  // Wire "+ Nuevo ramo" outside role="tablist"
+  const addCourseBtn = byId('addCourseBtn');
+  if (addCourseBtn) {
+    addCourseBtn.addEventListener('click', () => {
+      if (state.courses.length >= MAX_COURSES) return;
+      const next = makeCourse('Ramo ' + (state.courses.length + 1));
+      state.courses.push(next);
+      state.activeId = next.id;
+      clearUndo();
+      renderAll();
+      byId('courseName').focus();
+      byId('courseName').select();
+    });
+  }
 
   byId('courseName').addEventListener('input', event => {
     const course = getActiveCourse();

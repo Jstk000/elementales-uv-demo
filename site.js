@@ -21,6 +21,40 @@ function isSafeHttpsUrl(raw) {
   }
 }
 
+// Shared accessible dialog focus-trap helper (Tab, Shift+Tab, background scroll lock)
+window.ElementalesDialog = (() => {
+  const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+  function getFocusable(container) {
+    return [...container.querySelectorAll(FOCUSABLE)].filter(el => !el.hidden && el.offsetParent !== null);
+  }
+
+  function trapFocus(container, event) {
+    if (event.key !== 'Tab' || !container || container.hidden) return;
+    const nodes = getFocusable(container);
+    if (!nodes.length) return;
+    const first = nodes[0];
+    const last = nodes[nodes.length - 1];
+    if (event.shiftKey) {
+      if (document.activeElement === first || !container.contains(document.activeElement)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function syncScrollLock() {
+    const drawerOpen = byId('courseDrawer') && !byId('courseDrawer').hidden;
+    const modalOpen = byId('ocrModal') && !byId('ocrModal').hidden;
+    document.body.classList.toggle('dialog-open', Boolean(drawerOpen || modalOpen));
+  }
+
+  return { trapFocus, getFocusable, syncScrollLock };
+})();
+
 (() => {
   const prefersReducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const plain = value => String(value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -132,7 +166,7 @@ function isSafeHttpsUrl(raw) {
   });
 
   // =========================================================================
-  // INTERACTIVE MALLA CURRICULAR & SLIDE-OVER DRAWER
+  // INTERACTIVE MALLA CURRICULAR & ACCESSIBLE SLIDE-OVER DRAWER
   // =========================================================================
   const catalog = window.ELEMENTALES_CATALOG || { areas: {}, semesters: [], collections: [] };
 
@@ -188,6 +222,8 @@ function isSafeHttpsUrl(raw) {
     const wasOpen = drawer && !drawer.hidden;
     if (drawer) drawer.hidden = true;
     if (backdrop) backdrop.hidden = true;
+    window.ElementalesDialog.syncScrollLock();
+
     if (selectedCourseId) {
       selectedCourseId = null;
       document.querySelectorAll('.malla-node[aria-pressed="true"]').forEach(btn => {
@@ -207,7 +243,7 @@ function isSafeHttpsUrl(raw) {
     if (!drawer || !backdrop || !found) return;
 
     selectedCourseId = courseId;
-    lastTriggerEl = triggerEl || null;
+    lastTriggerEl = triggerEl || document.activeElement || null;
 
     document.querySelectorAll('.malla-node').forEach(btn => {
       btn.setAttribute('aria-pressed', String(btn.dataset.courseId === courseId));
@@ -307,6 +343,7 @@ function isSafeHttpsUrl(raw) {
 
     backdrop.hidden = false;
     drawer.hidden = false;
+    window.ElementalesDialog.syncScrollLock();
     closeBtn.focus();
   }
 
@@ -314,11 +351,17 @@ function isSafeHttpsUrl(raw) {
   if (backdropEl) backdropEl.addEventListener('click', () => closeDrawer(true));
 
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape') return;
     const drawer = byId('courseDrawer');
     if (drawer && !drawer.hidden) {
-      closeDrawer(true);
-    } else if (nav && nav.classList.contains('open')) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeDrawer(true);
+        return;
+      }
+      window.ElementalesDialog.trapFocus(drawer, event);
+      return;
+    }
+    if (event.key === 'Escape' && nav && nav.classList.contains('open')) {
       setMenu(false);
       if (menuBtn) menuBtn.focus();
     }
@@ -337,7 +380,7 @@ function isSafeHttpsUrl(raw) {
         if (areaFilter && course.area !== areaFilter) continue;
 
         if (terms.length) {
-          const areaLabel = catalog.areas[course.area]?.label || '';
+          const areaLabel = catalog.areas[course.area]?.fullLabel || catalog.areas[course.area]?.label || '';
           const haystack = plain([
             course.name,
             course.code,
@@ -395,13 +438,28 @@ function isSafeHttpsUrl(raw) {
     return btn;
   }
 
+  // Always populate all 11 semesters in the compact mobile <select>
+  function syncMobileSemesterSelect(filtered) {
+    const sel = byId('mobileSemesterSelect');
+    if (!sel) return;
+    const countMap = new Map(filtered.map(entry => [entry.semester.num, entry.items.length]));
+    sel.replaceChildren();
+    catalog.semesters.forEach(sem => {
+      const opt = document.createElement('option');
+      opt.value = String(sem.num);
+      const n = countMap.get(sem.num) || 0;
+      opt.textContent = 'Sem. ' + sem.roman + ' (' + n + ')';
+      sel.append(opt);
+    });
+    sel.value = String(activeSemesterNum);
+  }
+
   function renderMalla() {
     const board = byId('mallaBoard');
     const picker = byId('semesterPicker');
     const matchesEl = byId('matches');
     const emptyEl = byId('materialsEmpty');
     const clearBtn = byId('clearFilters');
-    const yearJumps = byId('yearJumps');
     if (!board || !picker || !matchesEl) return;
 
     const filtered = getFilteredSemesters();
@@ -410,7 +468,6 @@ function isSafeHttpsUrl(raw) {
 
     if (clearBtn) clearBtn.hidden = !hasFilters;
     if (emptyEl) emptyEl.hidden = totalCourses > 0;
-    if (yearJumps) yearJumps.hidden = mallaViewMode !== 'full' || totalCourses === 0;
 
     matchesEl.textContent = totalCourses
       ? totalCourses + (totalCourses === 1 ? ' ramo' : ' ramos') + ' · ' + filtered.length + (filtered.length === 1 ? ' semestre' : ' semestres')
@@ -420,6 +477,12 @@ function isSafeHttpsUrl(raw) {
     const singleBtn = byId('viewModeSingle');
     if (fullBtn) fullBtn.setAttribute('aria-pressed', String(mallaViewMode === 'full'));
     if (singleBtn) singleBtn.setAttribute('aria-pressed', String(mallaViewMode === 'single'));
+
+    if (totalCourses && !filtered.some(entry => entry.semester.num === activeSemesterNum)) {
+      activeSemesterNum = filtered[0].semester.num;
+    }
+
+    syncMobileSemesterSelect(filtered);
 
     board.replaceChildren();
     picker.replaceChildren();
@@ -431,9 +494,6 @@ function isSafeHttpsUrl(raw) {
 
     if (mallaViewMode === 'single') {
       picker.hidden = false;
-      if (!filtered.some(entry => entry.semester.num === activeSemesterNum)) {
-        activeSemesterNum = filtered[0].semester.num;
-      }
 
       filtered.forEach(entry => {
         const sem = entry.semester;
@@ -581,17 +641,36 @@ function isSafeHttpsUrl(raw) {
       if (courseMaterialInfo(course, sem).available) availableCount++;
     });
   });
-  const activeCountEl = byId('homeActiveCourses');
-  if (activeCountEl) activeCountEl.textContent = String(availableCount);
   const homeCatalogSummary = byId('homeCatalogSummary');
   if (homeCatalogSummary) {
-    homeCatalogSummary.textContent = availableCount + ' disponibles · ' + (catalog.collections || []).length + ' colecciones';
+    homeCatalogSummary.textContent = availableCount + ' disponibles · ' + catalog.semesters.length + ' semestres';
+  }
+
+  // Sync area filter between desktop chips and mobile <select>
+  function setAreaFilter(val) {
+    areaFilter = val;
+    document.querySelectorAll('[data-area]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.area === areaFilter));
+    });
+    const mobileArea = byId('mobileAreaSelect');
+    if (mobileArea && mobileArea.value !== areaFilter) mobileArea.value = areaFilter;
+    renderMalla();
+  }
+
+  function setAvailFilter(val) {
+    availFilter = val;
+    document.querySelectorAll('[data-avail]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.avail === availFilter));
+    });
+    renderMalla();
   }
 
   // Bind Malla controls
   const queryInput = byId('query');
   const clearFiltersBtn = byId('clearFilters');
   const resetMaterialsBtn = byId('resetMaterials');
+  const mobileAreaSel = byId('mobileAreaSelect');
+  const mobileSemSel = byId('mobileSemesterSelect');
 
   if (queryInput) {
     queryInput.addEventListener('input', () => {
@@ -603,22 +682,37 @@ function isSafeHttpsUrl(raw) {
   document.querySelectorAll('[data-area]').forEach(btn => {
     btn.addEventListener('click', () => {
       const val = btn.dataset.area;
-      areaFilter = areaFilter === val && val !== '' ? '' : val;
-      document.querySelectorAll('[data-area]').forEach(other => {
-        other.setAttribute('aria-pressed', String(other.dataset.area === areaFilter));
-      });
-      renderMalla();
+      setAreaFilter(areaFilter === val && val !== '' ? '' : val);
     });
   });
 
-  document.querySelectorAll('[data-avail]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      availFilter = btn.dataset.avail;
-      document.querySelectorAll('[data-avail]').forEach(other => {
-        other.setAttribute('aria-pressed', String(other === btn));
-      });
+  if (mobileAreaSel) {
+    mobileAreaSel.addEventListener('change', () => setAreaFilter(mobileAreaSel.value));
+  }
+
+  if (mobileSemSel) {
+    mobileSemSel.addEventListener('change', () => {
+      const chosen = Number(mobileSemSel.value);
+      if (!Number.isFinite(chosen)) return;
+      activeSemesterNum = chosen;
+      // If current availability filter hides the chosen semester, reset availability so user sees it
+      const matchesNow = getFilteredSemesters().some(entry => entry.semester.num === chosen);
+      if (!matchesNow && availFilter !== 'all') {
+        availFilter = 'all';
+        document.querySelectorAll('[data-avail]').forEach(btn => {
+          btn.setAttribute('aria-pressed', String(btn.dataset.avail === 'all'));
+        });
+      }
       renderMalla();
+      if (mallaViewMode === 'full') {
+        const col = byId('malla-sem-' + chosen);
+        if (col) col.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
+      }
     });
+  }
+
+  document.querySelectorAll('[data-avail]').forEach(btn => {
+    btn.addEventListener('click', () => setAvailFilter(btn.dataset.avail));
   });
 
   const viewFullBtn = byId('viewModeFull');
@@ -631,6 +725,7 @@ function isSafeHttpsUrl(raw) {
     areaFilter = '';
     availFilter = 'all';
     if (queryInput) queryInput.value = '';
+    if (mobileAreaSel) mobileAreaSel.value = '';
     document.querySelectorAll('[data-area]').forEach(btn => {
       btn.setAttribute('aria-pressed', String(btn.dataset.area === ''));
     });
@@ -668,13 +763,11 @@ function isSafeHttpsUrl(raw) {
     }
   });
 
-  // Offline indicator
+  // Offline banner
   const offlineBanner = byId('offlineBanner');
-  const homeOfflineState = byId('homeOfflineState');
   function syncOnlineStatus() {
     const offline = navigator.onLine === false;
     if (offlineBanner) offlineBanner.hidden = !offline;
-    if (homeOfflineState) homeOfflineState.textContent = offline ? 'Modo offline' : 'Offline listo';
   }
   window.addEventListener('online', syncOnlineStatus);
   window.addEventListener('offline', syncOnlineStatus);

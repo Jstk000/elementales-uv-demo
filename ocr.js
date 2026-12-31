@@ -1,8 +1,10 @@
 /**
  * Lector de capturas de APPTUI UV (y texto del Portal Académico) 100 % en el navegador.
- * - Detecta espacialmente cada fila de notas parciales de APPTUI UV (modo claro y oscuro).
- * - Carga Tesseract.js v5 bajo demanda desde jsDelivr solo al subir una captura.
- * - Jamás envía la imagen a servidores externos: todo corre localmente en Canvas + WebAssembly.
+ * - Preserva la detección espacial probada sobre capturas reales de APPTUI UV.
+ * - Resalta para revisión las lecturas dudosas (baja confianza OCR o campos incompletos).
+ * - El modo «Pegar texto» funciona 100 % sin conexión, reconoce enteros (ej. "5"),
+ *   conserva precisión de hasta 3 decimales (ej. "3,94") y trata 0 / 0,0 / -- como pendiente
+ *   sin ensuciar el nombre de la evaluación.
  */
 (() => {
   const TESSERACT_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
@@ -12,12 +14,14 @@
   const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
 
   const IGNORED_CATEGORIES = /^(quiz|catedra|cátedra|laboratorio|lab|nota|notas|parciales|estadisticas|estadísticas|apptui|volver|promedio|ponderacion|ponderación|evaluacion|evaluación|fecha|sin nota)$/i;
+  const PENDING_TOKEN = /^(?:0(?:[.,]0{1,3})?|-+|–+|—+|n\/?a|s\/?n|pendiente|sin\s*nota)$/i;
 
   let tesseractPromise = null;
   let workerInstance = null;
-  let detectedRows = [];
+  let detectedItems = []; // { row: [name, weight, type, grade], doubtful: boolean, reason: string }
   let previewObjectUrl = null;
   let activeMode = 'image';
+  let lastOpenerEl = null;
 
   function loadTesseractScript() {
     if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -29,7 +33,7 @@
       script.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('Tesseract no cargó')));
       script.onerror = () => {
         tesseractPromise = null;
-        reject(new Error('No se pudo descargar el lector OCR (verifica tu conexión a internet).'));
+        reject(new Error('No se pudo descargar el lector OCR (verifica tu conexión o usa «Pegar texto»).'));
       };
       document.head.append(script);
     });
@@ -49,7 +53,7 @@
         langPath: LANG_CDN,
         errorHandler: err => {
           workerError = err;
-          reject(new Error('No se pudo cargar el diccionario OCR. Verifica tu conexión o usa la pestaña «Pegar texto».'));
+          reject(new Error('No se pudo cargar el diccionario OCR. Verifica tu conexión o usa «Pegar texto».'));
         }
       }).then(w => {
         if (!workerError) resolve(w);
@@ -72,7 +76,37 @@
     });
   }
 
-  // Detect median background luminance on right margin of screenshot
+  // Preserves exact precision (up to 3 decimals) for valid Chilean grades 1.0–7.0
+  function formatPreservedGrade(rawToken) {
+    const cleaned = String(rawToken || '').trim().replace(',', '.');
+    if (!/^[1-7](?:\.\d{1,3})?$/.test(cleaned)) return '';
+    const num = Number(cleaned);
+    if (!Number.isFinite(num) || num < 1 || num > 7) return '';
+    if (!cleaned.includes('.')) return cleaned + ',0';
+    return cleaned.replace('.', ',');
+  }
+
+  function normalizeGradeToken(rawText) {
+    const cleaned = String(rawText || '').replace(/\s+/g, '').replace(',', '.');
+    if (!cleaned || PENDING_TOKEN.test(cleaned) || cleaned.includes('--')) return '';
+
+    const decimalMatch = cleaned.match(/([1-7]\.\d{1,3})/);
+    if (decimalMatch) {
+      return formatPreservedGrade(decimalMatch[1]);
+    }
+
+    // Recover missing decimal dot from 2-digit OCR reads (e.g. "47" -> "4,7")
+    const twoDigit = cleaned.match(/^([1-7])(\d)$/);
+    if (twoDigit) {
+      return formatPreservedGrade(twoDigit[1] + '.' + twoDigit[2]);
+    }
+
+    const singleDigit = cleaned.match(/^([1-7])$/);
+    if (singleDigit) return formatPreservedGrade(singleDigit[1]);
+
+    return '';
+  }
+
   function estimateBackgroundLuma(data, W, H) {
     const samples = [];
     const x = Math.min(W - 1, Math.floor(W * 0.94));
@@ -84,7 +118,6 @@
     return samples.length ? samples[Math.floor(samples.length / 2)] : 255;
   }
 
-  // Detect APPTUI UV square "Nota" cards along the left column (x = 5%..25%)
   function detectApptuiBands(data, W, H, bgLuma) {
     const xStart = Math.floor(W * 0.06);
     const xEnd = Math.floor(W * 0.25);
@@ -97,36 +130,28 @@
       let diffCount = 0;
       let total = 0;
       let lumaSum = 0;
-      let blueDiffSum = 0;
       for (let x = xStart; x <= xEnd; x += stepX) {
         const idx = (y * W + x) * 4;
-        const r = data[idx];
-        const g = data[idx + 1];
-        const b = data[idx + 2];
-        const l = 0.299 * r + 0.587 * g + 0.114 * b;
+        const l = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
         lumaSum += l;
-        blueDiffSum += b - r;
         if (Math.abs(l - bgLuma) > 28) diffCount++;
         total++;
       }
       activeY.push({
         y,
         isBox: total > 0 && diffCount / total >= 0.45,
-        avgLuma: total ? lumaSum / total : bgLuma,
-        blueTint: total ? blueDiffSum / total : 0
+        avgLuma: total ? lumaSum / total : bgLuma
       });
     }
 
-    // Group contiguous box rows into bands
     const rawBands = [];
     let current = null;
     for (const row of activeY) {
       if (row.isBox) {
-        if (!current) current = { y0: row.y, y1: row.y, lumaSum: row.avgLuma, blueSum: row.blueTint, n: 1 };
+        if (!current) current = { y0: row.y, y1: row.y, lumaSum: row.avgLuma, n: 1 };
         else {
           current.y1 = row.y;
           current.lumaSum += row.avgLuma;
-          current.blueSum += row.blueTint;
           current.n++;
         }
       } else if (current) {
@@ -136,7 +161,6 @@
     }
     if (current) rawBands.push(current);
 
-    // Merge tiny vertical gaps inside a single badge (e.g. thick dark digit strokes like "4.4")
     const maxGap = Math.max(12, Math.floor(H * 0.025));
     const merged = [];
     for (const b of rawBands) {
@@ -144,14 +168,12 @@
       if (prev && b.y0 - prev.y1 <= maxGap) {
         prev.y1 = b.y1;
         prev.lumaSum += b.lumaSum;
-        prev.blueSum += b.blueSum;
         prev.n += b.n;
       } else {
         merged.push({ ...b });
       }
     }
 
-    // Filter plausible badge heights (between 4% and 18% of image height)
     const minH = Math.max(30, Math.floor(H * 0.045));
     const maxH = Math.floor(H * 0.22);
     const valid = merged
@@ -160,13 +182,11 @@
         y0: b.y0,
         y1: b.y1,
         h: b.y1 - b.y0,
-        avgLuma: b.lumaSum / b.n,
-        blueTint: b.blueSum / b.n
+        avgLuma: b.lumaSum / b.n
       }));
 
     if (!valid.length) return [];
 
-    // Normalize box height if a single box was trimmed slightly short by wide digits
     const heights = valid.map(b => b.h).sort((a, b) => a - b);
     const medianH = heights[Math.floor(heights.length / 2)];
     for (const b of valid) {
@@ -178,7 +198,6 @@
     return valid;
   }
 
-  // Crop a region, upscale, convert to crisp black-on-white for OCR
   function prepareCropCanvas(sourceCanvas, sx, sy, sw, sh, invertIfDark, boostContrast) {
     const scale = Math.min(3, Math.max(2, Math.round(320 / Math.max(1, sh))));
     const pad = 16;
@@ -217,29 +236,6 @@
     return out;
   }
 
-  function normalizeGradeToken(rawText) {
-    const cleaned = String(rawText || '').replace(/\s+/g, '').replace(',', '.');
-    if (!cleaned || /^-+$/.test(cleaned) || cleaned.includes('--')) return '';
-
-    const decimalMatch = cleaned.match(/([1-7]\.\d{1,2})/);
-    if (decimalMatch) {
-      const val = Number(decimalMatch[1]);
-      if (val >= 1 && val <= 7) return val.toFixed(1).replace('.', ',');
-    }
-
-    // Handle missing decimal point (e.g. "47" -> "4,7", "64" -> "6,4")
-    const twoDigit = cleaned.match(/^([1-7])(\d)$/);
-    if (twoDigit) {
-      const val = Number(twoDigit[1] + '.' + twoDigit[2]);
-      if (val >= 1 && val <= 7) return val.toFixed(1).replace('.', ',');
-    }
-
-    const singleDigit = cleaned.match(/^([1-7])$/);
-    if (singleDigit) return singleDigit[1] + ',0';
-
-    return '';
-  }
-
   function parseInfoBlock(rawText, index) {
     const lines = String(rawText || '')
       .split(/\r?\n/)
@@ -259,34 +255,53 @@
     }
 
     let name = '';
+    let nameWasFallback = false;
+    let nameWasFixed = false;
     for (const line of lines) {
       if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(line)) continue;
       if (/^\d{1,3}(?:[.,]\d{1,2})?\s*%$/.test(line)) continue;
       if (IGNORED_CATEGORIES.test(line)) continue;
       if (line.length < 2) continue;
-      name = line.replace(/\s*\d{1,3}(?:[.,]\d{1,2})?\s*%.*$/, '').trim();
-      name = name
+      let cand = line.replace(/\s*\d{1,3}(?:[.,]\d{1,2})?\s*%.*$/, '').trim();
+      const corrected = cand
         .replace(/^PS[Il|]$/i, 'PS1')
         .replace(/^PS[?Z]$/i, 'PS2')
         .replace(/^P5([1-9])$/i, 'PS$1');
-      if (name && !IGNORED_CATEGORIES.test(name)) break;
-      name = '';
+      if (corrected !== cand) nameWasFixed = true;
+      cand = corrected;
+      if (cand && !IGNORED_CATEGORIES.test(cand)) {
+        name = cand;
+        break;
+      }
+    }
+
+    if (!name) {
+      name = 'Evaluación ' + (index + 1);
+      nameWasFallback = true;
     }
 
     return {
-      name: (name || 'Evaluación ' + (index + 1)).slice(0, 80),
-      weight
+      name: name.slice(0, 80),
+      weight,
+      nameWasFallback,
+      nameWasFixed
     };
   }
 
-  // Generic parser for pasted text (Portal Académico / Aula Virtual) or non-APPTUI screenshots
+  /**
+   * Robust offline text parser for pasted grades (Portal Académico, Aula Virtual, notes).
+   * - Supports integer grades ("PS1 25% 5" -> real "5,0")
+   * - Preserves full decimal precision ("PS2 25% 3,94" -> real "3,94")
+   * - Treats 0 / 0,0 / 0.0 / -- / N/A as pending WITHOUT appending 0 to the name
+   * - Never mistakes evaluation numbers like "Taller 1 10%" for grade 1,0
+   */
   function parseGradesFromText(rawText) {
     const lines = String(rawText || '')
       .split(/\r?\n/)
-      .map(l => l.replace(/\s+/g, ' ').trim())
+      .map(l => l.replace(/\t+/g, ' ').replace(/\s+/g, ' ').trim())
       .filter(Boolean);
 
-    const rows = [];
+    const items = [];
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       const pctMatch = line.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*%/);
@@ -295,27 +310,81 @@
       if (!(pctVal > 0 && pctVal <= 100)) continue;
 
       const weight = pctMatch[1].replace('.', ',');
-      const withoutPct = line.replace(pctMatch[0], ' ').replace(/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g, ' ').trim();
+      const pctStart = pctMatch.index;
+      const pctEnd = pctStart + pctMatch[0].length;
 
-      // Look for grade on same line or neighboring lines
+      let beforePct = line.slice(0, pctStart).replace(/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g, ' ').trim();
+      let afterPct = line.slice(pctEnd).replace(/\d{1,2}[/-]\d{1,2}[/-]\d{2,4}/g, ' ').trim();
+
       let gradeStr = '';
-      const gradeMatch = withoutPct.match(/(?:^|\s)([1-7][.,]\d{1,2})(?:\s|$)/);
-      if (gradeMatch) {
-        const gNum = Number(gradeMatch[1].replace(',', '.'));
-        if (gNum >= 1 && gNum <= 7) gradeStr = gNum.toFixed(1).replace('.', ',');
-      } else if (i > 0) {
-        const prev = lines[i - 1];
-        const prevGrade = prev.match(/^([1-7][.,]\d{1,2})$/);
-        if (prevGrade) gradeStr = Number(prevGrade[1].replace(',', '.')).toFixed(1).replace('.', ',');
+      let explicitPending = false;
+
+      // 1) Inspect tokens AFTER the % (most common format: "PS1 25% 5", "PS2 25% 3,94", "PS3 30% 0")
+      if (afterPct) {
+        const afterTokens = afterPct.split(/\s+/);
+        const keptAfter = [];
+        for (const tok of afterTokens) {
+          const cleanTok = tok.replace(/^[([]|[)\].,;:]$/g, '');
+          if (!gradeStr && !explicitPending) {
+            if (PENDING_TOKEN.test(cleanTok)) {
+              explicitPending = true;
+              continue;
+            }
+            const parsedG = formatPreservedGrade(cleanTok);
+            if (parsedG) {
+              gradeStr = parsedG;
+              continue;
+            }
+          }
+          keptAfter.push(tok);
+        }
+        afterPct = keptAfter.join(' ').trim();
       }
 
-      // Extract evaluation name from current line or preceding line(s)
-      let name = withoutPct.replace(/(?:^|\s)[1-7][.,]\d{1,2}(?:\s|$)/g, ' ').replace(/--/g, ' ').trim();
+      // 2) If nothing found after %, check for a decimal grade or pending token BEFORE %
+      if (!gradeStr && !explicitPending && beforePct) {
+        const decBefore = beforePct.match(/(?:^|\s)([1-7][.,]\d{1,3})(?=\s|$)/);
+        if (decBefore) {
+          gradeStr = formatPreservedGrade(decBefore[1]);
+          beforePct = beforePct.replace(decBefore[0], ' ').replace(/\s+/g, ' ').trim();
+        } else {
+          // Strip trailing standalone zero/pending marker before % (e.g. "PS3 0,0 30%")
+          const zeroBefore = beforePct.match(/(?:^|\s)(0(?:[.,]0{1,3})?|--+|n\/?a|s\/?n)$/i);
+          if (zeroBefore) {
+            explicitPending = true;
+            beforePct = beforePct.slice(0, zeroBefore.index).trim();
+          }
+        }
+      }
+
+      // 3) If still nothing, check standalone grade/pending up to 2 lines before (stopping at previous %)
+      if (!gradeStr && !explicitPending && i > 0) {
+        for (let back = 1; back <= 2 && i - back >= 0; back++) {
+          const prevLine = lines[i - back];
+          if (/\d+\s*%/.test(prevLine)) break;
+          if (PENDING_TOKEN.test(prevLine)) {
+            explicitPending = true;
+            break;
+          }
+          const prevG = formatPreservedGrade(prevLine);
+          if (prevG) {
+            gradeStr = prevG;
+            break;
+          }
+        }
+      }
+
+      // Clean leftover pending markers or category tags from name candidate
+      let name = (beforePct || afterPct)
+        .replace(/(?:^|\s)(?:0(?:[.,]0{1,3})?|--+|n\/?a|s\/?n)(?=\s|$)/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+
       if ((!name || IGNORED_CATEGORIES.test(name)) && i > 0) {
         for (let back = 1; back <= 2 && i - back >= 0; back++) {
           const cand = lines[i - back];
           if (/^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/.test(cand)) continue;
-          if (/^([1-7][.,]\d{1,2}|--+)$/.test(cand)) continue;
+          if (PENDING_TOKEN.test(cand) || formatPreservedGrade(cand)) continue;
           if (/\d+\s*%/.test(cand)) continue;
           if (IGNORED_CATEGORIES.test(cand)) continue;
           name = cand;
@@ -323,14 +392,14 @@
         }
       }
 
-      rows.push([
-        (name || 'Evaluación ' + (rows.length + 1)).slice(0, 80),
-        weight,
-        gradeStr ? 'real' : 'pending',
-        gradeStr
-      ]);
+      const finalName = (name || 'Evaluación ' + (items.length + 1)).slice(0, 80);
+      items.push({
+        row: [finalName, weight, gradeStr ? 'real' : 'pending', gradeStr],
+        doubtful: !name,
+        reason: !name ? 'Nombre asignado automáticamente; verifica el título.' : ''
+      });
     }
-    return rows;
+    return items;
   }
 
   async function processScreenshot(file, onStatus) {
@@ -359,10 +428,9 @@
     const bands = detectApptuiBands(fullData, src.width, src.height, bgLuma);
 
     const worker = await getWorker(onStatus);
-    const rows = [];
+    const items = [];
 
     if (bands.length >= 1) {
-      // APPTUI UV structured row-by-row OCR
       const badgeX = Math.floor(src.width * 0.04);
       const badgeW = Math.floor(src.width * 0.23);
       const infoX = Math.floor(src.width * 0.27);
@@ -373,11 +441,12 @@
         const pctProgress = 34 + Math.round(((i + 1) / bands.length) * 60);
         onStatus('Leyendo evaluación ' + (i + 1) + ' de ' + bands.length + '...', pctProgress);
 
-        // 1) Left Nota badge (crop lower 66% to skip the "Nota" header inside the square)
         const digitY = Math.min(src.height - 1, b.y0 + Math.floor(b.h * 0.32));
         const digitH = Math.max(12, Math.floor(b.h * 0.64));
         const isDarkPendingBox = bgLuma < 80 && b.avgLuma < 145;
         let gradeStr = '';
+        let gradeConf = 100;
+        let gradeUncertain = false;
 
         if (!isDarkPendingBox) {
           const gradeCanvas = prepareCropCanvas(src, badgeX, digitY, badgeW, digitH, true, true);
@@ -386,10 +455,13 @@
             tessedit_char_whitelist: '0123456789.,-'
           });
           const gRes = await worker.recognize(gradeCanvas);
+          gradeConf = Number(gRes.data.confidence) || 0;
           gradeStr = normalizeGradeToken(gRes.data.text);
+          const rawClean = String(gRes.data.text || '').trim();
+          if (gradeStr && gradeConf < 72) gradeUncertain = true;
+          if (!gradeStr && rawClean && !PENDING_TOKEN.test(rawClean)) gradeUncertain = true;
         }
 
-        // 2) Middle text column (Evaluation name + % weight)
         const textY = Math.max(0, b.y0 - Math.floor(b.h * 0.14));
         const textBottom = Math.min(src.height, b.y1 + Math.floor(b.h * 0.22));
         const infoCanvas = prepareCropCanvas(src, infoX, textY, infoW, Math.max(20, textBottom - textY), true, true);
@@ -398,17 +470,22 @@
           tessedit_char_whitelist: ''
         });
         const infoRes = await worker.recognize(infoCanvas);
+        const infoConf = Number(infoRes.data.confidence) || 0;
         const info = parseInfoBlock(infoRes.data.text, i);
 
-        rows.push([
-          info.name,
-          info.weight,
-          gradeStr ? 'real' : 'pending',
-          gradeStr
-        ]);
+        const reasons = [];
+        if (!info.weight) reasons.push('ponderación no detectada');
+        if (gradeUncertain) reasons.push('nota con lectura dudosa');
+        if (info.nameWasFallback || info.nameWasFixed || /[?|~]/.test(info.name)) reasons.push('verifica el nombre');
+        if (infoConf < 60 && !reasons.length) reasons.push('baja confianza OCR');
+
+        items.push({
+          row: [info.name, info.weight, gradeStr ? 'real' : 'pending', gradeStr],
+          doubtful: reasons.length > 0,
+          reason: reasons.length ? 'Revisar: ' + reasons.join(' · ') : ''
+        });
       }
     } else {
-      // Fallback: generic full-image OCR
       onStatus('Leyendo texto completo de la captura...', 60);
       const fullCanvas = prepareCropCanvas(src, 0, 0, src.width, src.height, true, false);
       await worker.setParameters({
@@ -416,30 +493,44 @@
         tessedit_char_whitelist: ''
       });
       const res = await worker.recognize(fullCanvas);
-      rows.push(...parseGradesFromText(res.data.text));
+      const fallbackItems = parseGradesFromText(res.data.text).map(item => ({
+        ...item,
+        doubtful: true,
+        reason: item.reason || 'Lectura general (no APPTUI): confirma los valores.'
+      }));
+      items.push(...fallbackItems);
     }
 
     onStatus('Lectura completada.', 100);
-    return rows;
+    return items;
   }
 
+  // Expose parser for verification tests
+  window.ElementalesOCR = {
+    parseGradesFromText: text => parseGradesFromText(text).map(x => x.row),
+    normalizeGradeToken,
+    formatPreservedGrade
+  };
+
   // =========================================================================
-  // MODAL UI (100% DOM API, zero innerHTML)
+  // ACCESSIBLE MODAL UI (Tab/Shift+Tab trap, Escape, return focus)
   // =========================================================================
   const modal = byId('ocrModal');
   const backdrop = byId('ocrBackdrop');
   const statusEl = byId('ocrStatus');
   const meterEl = byId('ocrMeter');
   const previewWrap = byId('ocrPreview');
+  const reviewHintEl = byId('ocrReviewHint');
   const previewList = byId('ocrRows');
   const sumNote = byId('ocrSumNote');
   const fileInput = byId('ocrFile');
   const textArea = byId('ocrTextInput');
 
-  function setStatus(message, progress = null) {
+  function setStatus(message, progress = null, isError = false) {
     if (statusEl) {
       statusEl.textContent = message;
       statusEl.hidden = !message;
+      statusEl.classList.toggle('is-error', Boolean(isError));
     }
     if (meterEl) {
       if (progress === null) {
@@ -454,29 +545,44 @@
   function updateDetectedSum() {
     if (!sumNote) return;
     let total = 0;
-    for (const r of detectedRows) {
-      const w = Number(String(r[1] || '').replace(',', '.'));
+    let doubtfulCount = 0;
+    for (const item of detectedItems) {
+      const w = Number(String(item.row[1] || '').replace(',', '.'));
       if (Number.isFinite(w) && w > 0) total += w;
+      if (item.doubtful) doubtfulCount++;
     }
     const rounded = Math.round(total * 100) / 100;
-    sumNote.textContent = detectedRows.length + ' evaluaciones detectadas · Suma de ponderaciones: ' + rounded.toLocaleString('es-CL') + ' %';
+    sumNote.textContent = detectedItems.length + ' evaluaciones detectadas · Suma de ponderaciones: ' + rounded.toLocaleString('es-CL') + ' %';
+    if (reviewHintEl) {
+      reviewHintEl.hidden = doubtfulCount === 0;
+    }
   }
 
   function renderPreviewTable() {
     if (!previewList || !previewWrap) return;
     previewList.replaceChildren();
-    previewWrap.hidden = detectedRows.length === 0;
-    if (!detectedRows.length) return;
+    previewWrap.hidden = detectedItems.length === 0;
+    if (!detectedItems.length) return;
 
-    detectedRows.forEach((row, idx) => {
+    detectedItems.forEach((item, idx) => {
+      const row = item.row;
       const tr = document.createElement('div');
-      tr.className = 'ocr-preview-row';
+      tr.className = 'ocr-preview-row' + (item.doubtful ? ' is-doubtful' : '');
+
+      const clearDoubt = () => {
+        if (!item.doubtful) return;
+        item.doubtful = false;
+        tr.classList.remove('is-doubtful');
+        const tag = tr.querySelector('.ocr-doubt-tag');
+        if (tag) tag.remove();
+        updateDetectedSum();
+      };
 
       const nameIn = document.createElement('input');
       nameIn.value = row[0];
       nameIn.maxLength = 80;
       nameIn.setAttribute('aria-label', 'Nombre evaluación ' + (idx + 1));
-      nameIn.addEventListener('input', () => { row[0] = nameIn.value; });
+      nameIn.addEventListener('input', () => { row[0] = nameIn.value; clearDoubt(); });
 
       const wIn = document.createElement('input');
       wIn.value = row[1];
@@ -485,6 +591,7 @@
       wIn.setAttribute('aria-label', 'Ponderación evaluación ' + (idx + 1));
       wIn.addEventListener('input', () => {
         row[1] = wIn.value;
+        clearDoubt();
         updateDetectedSum();
       });
 
@@ -497,6 +604,7 @@
       typeSel.addEventListener('change', () => {
         row[2] = typeSel.value;
         if (row[2] === 'pending') { row[3] = ''; gIn.value = ''; }
+        clearDoubt();
       });
 
       const gIn = document.createElement('input');
@@ -510,6 +618,7 @@
           row[2] = 'real';
           typeSel.value = 'real';
         }
+        clearDoubt();
       });
 
       const delBtn = document.createElement('button');
@@ -518,11 +627,19 @@
       delBtn.textContent = '×';
       delBtn.setAttribute('aria-label', 'Quitar fila ' + (idx + 1));
       delBtn.addEventListener('click', () => {
-        detectedRows.splice(idx, 1);
+        detectedItems.splice(idx, 1);
         renderPreviewTable();
       });
 
       tr.append(nameIn, wIn, typeSel, gIn, delBtn);
+
+      if (item.doubtful && item.reason) {
+        const tag = document.createElement('span');
+        tag.className = 'ocr-doubt-tag';
+        tag.textContent = '⚠ ' + item.reason;
+        tr.append(tag);
+      }
+
       previewList.append(tr);
     });
 
@@ -543,9 +660,10 @@
 
   function openModal() {
     if (!modal || !backdrop) return;
-    detectedRows = [];
+    lastOpenerEl = document.activeElement || byId('openOcr');
+    detectedItems = [];
     renderPreviewTable();
-    setStatus('', null);
+    setStatus('', null, false);
     setModalTab('image');
     const thumb = byId('ocrThumb');
     if (thumb) thumb.hidden = true;
@@ -553,6 +671,7 @@
     if (courseTitleIn) courseTitleIn.value = '';
     backdrop.hidden = false;
     modal.hidden = false;
+    if (window.ElementalesDialog) window.ElementalesDialog.syncScrollLock();
     const closeBtn = byId('closeOcr');
     if (closeBtn) closeBtn.focus();
   }
@@ -561,28 +680,33 @@
     if (!modal || !backdrop) return;
     modal.hidden = true;
     backdrop.hidden = true;
-    const opener = byId('openOcr');
-    if (opener) opener.focus();
+    if (window.ElementalesDialog) window.ElementalesDialog.syncScrollLock();
+    const target = lastOpenerEl && lastOpenerEl.isConnected ? lastOpenerEl : byId('openOcr');
+    if (target) target.focus();
+    lastOpenerEl = null;
   }
 
   async function handleImageFile(file) {
     if (!file || !file.type.startsWith('image/')) {
-      setStatus('Selecciona una imagen PNG o JPG (captura de APPTUI UV).', null);
+      setStatus('Selecciona una imagen PNG o JPG (captura de APPTUI UV).', null, true);
       return;
     }
     try {
-      detectedRows = [];
+      detectedItems = [];
       renderPreviewTable();
-      const rows = await processScreenshot(file, setStatus);
-      if (!rows.length) {
-        setStatus('No pudimos detectar evaluaciones con %. Prueba recortar la pantalla de "Notas Parciales" o usar la pestaña «Pegar texto».', null);
+      const items = await processScreenshot(file, setStatus);
+      if (!items.length) {
+        setStatus('No pudimos detectar evaluaciones con %. Prueba recortar «Notas Parciales» o usar «Pegar texto».', null, true);
         return;
       }
-      detectedRows = rows;
+      detectedItems = items;
       renderPreviewTable();
-      setStatus('¡Listo! Revisa los datos detectados y aplica al ramo.', null);
+      const hasDoubt = items.some(it => it.doubtful);
+      setStatus(hasDoubt
+        ? 'Lectura lista. Revisa las filas resaltadas antes de aplicar.'
+        : '¡Listo! Revisa los datos detectados y aplica al ramo.', null, false);
     } catch (err) {
-      setStatus(err?.message || 'No se pudo procesar la captura. Puedes usar la pestaña «Pegar texto» sin conexión.', null);
+      setStatus(err?.message || 'No se pudo procesar la captura. Puedes usar la pestaña «Pegar texto» sin conexión.', null, true);
     }
   }
 
@@ -625,7 +749,6 @@
     });
   }
 
-  // Support Ctrl+V image paste while modal is open
   document.addEventListener('paste', event => {
     if (!modal || modal.hidden || activeMode !== 'image') return;
     const items = event.clipboardData?.items || [];
@@ -642,30 +765,44 @@
   });
 
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && modal && !modal.hidden) {
+    if (!modal || modal.hidden) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
       closeModal();
+      return;
+    }
+    if (window.ElementalesDialog) {
+      window.ElementalesDialog.trapFocus(modal, event);
     }
   });
 
   const parseTextBtn = byId('ocrParseText');
   if (parseTextBtn && textArea) {
     parseTextBtn.addEventListener('click', () => {
-      const rows = parseGradesFromText(textArea.value);
-      if (!rows.length) {
-        setStatus('No encontramos filas con porcentaje (%). Ejemplo: "Taller 1  5%  4,7" o "PS3  30%".', null);
+      const items = parseGradesFromText(textArea.value);
+      if (!items.length) {
+        setStatus('No encontramos filas con porcentaje (%). Ejemplo: "PS1 25% 5", "PS2 25% 3,94" o "PS3 30% 0".', null, true);
         return;
       }
-      detectedRows = rows;
+      detectedItems = items;
       renderPreviewTable();
-      setStatus('¡Listo! Revisa las filas detectadas antes de aplicar.', null);
+      setStatus('¡Listo! Revisa las filas detectadas antes de aplicar.', null, false);
     });
   }
 
   function applyDetected(createNew) {
-    if (!detectedRows.length) return;
+    if (!detectedItems.length) return;
     if (!window.ElementalesGrades || typeof window.ElementalesGrades.importRows !== 'function') return;
     const customName = (byId('ocrCourseName')?.value || '').trim();
-    window.ElementalesGrades.importRows(detectedRows, createNew ? 'new' : 'replace', customName);
+    const res = window.ElementalesGrades.importRows(
+      detectedItems.map(it => it.row),
+      createNew ? 'new' : 'replace',
+      customName
+    );
+    if (res && res.ok === false) {
+      setStatus(res.error || 'No se pudo aplicar la importación.', null, true);
+      return;
+    }
     closeModal();
   }
 
