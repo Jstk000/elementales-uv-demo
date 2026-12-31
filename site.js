@@ -240,7 +240,7 @@ function isSafeHttpsUrl(raw) {
 
     const areaTag = document.createElement('span');
     areaTag.className = 'area-tag ' + course.area;
-    areaTag.textContent = areaMeta.label;
+    areaTag.textContent = areaMeta.fullLabel || areaMeta.label;
 
     const statusPill = document.createElement('span');
     statusPill.className = 'status-pill ' + (info.available ? 'ok' : 'neutral');
@@ -360,12 +360,17 @@ function isSafeHttpsUrl(raw) {
   }
 
   function createCourseNode(course, semester, info) {
+    const areaMeta = catalog.areas[course.area] || { label: 'Asignatura' };
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.dataset.courseId = course.id;
     btn.className = 'malla-node area-' + course.area + (info.available ? '' : ' is-upcoming');
     btn.setAttribute('aria-pressed', String(course.id === selectedCourseId));
     btn.addEventListener('click', () => openDrawer(course.id, btn));
+
+    const areaSpan = document.createElement('span');
+    areaSpan.className = 'malla-node-area';
+    areaSpan.textContent = areaMeta.label;
 
     const title = document.createElement('span');
     title.className = 'malla-node-title';
@@ -386,7 +391,7 @@ function isSafeHttpsUrl(raw) {
       foot.append(code);
     }
 
-    btn.append(title, foot);
+    btn.append(areaSpan, title, foot);
     return btn;
   }
 
@@ -585,7 +590,6 @@ function isSafeHttpsUrl(raw) {
 
   // Bind Malla controls
   const queryInput = byId('query');
-  const areaSelect = byId('areaFilter');
   const clearFiltersBtn = byId('clearFilters');
   const resetMaterialsBtn = byId('resetMaterials');
 
@@ -596,12 +600,16 @@ function isSafeHttpsUrl(raw) {
     });
   }
 
-  if (areaSelect) {
-    areaSelect.addEventListener('change', () => {
-      areaFilter = areaSelect.value;
+  document.querySelectorAll('[data-area]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const val = btn.dataset.area;
+      areaFilter = areaFilter === val && val !== '' ? '' : val;
+      document.querySelectorAll('[data-area]').forEach(other => {
+        other.setAttribute('aria-pressed', String(other.dataset.area === areaFilter));
+      });
       renderMalla();
     });
-  }
+  });
 
   document.querySelectorAll('[data-avail]').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -618,19 +626,14 @@ function isSafeHttpsUrl(raw) {
   if (viewFullBtn) viewFullBtn.addEventListener('click', () => { mallaViewMode = 'full'; renderMalla(); });
   if (viewSingleBtn) viewSingleBtn.addEventListener('click', () => { mallaViewMode = 'single'; renderMalla(); });
 
-  document.querySelectorAll('[data-jump-sem]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const col = byId('malla-sem-' + Number(btn.dataset.jumpSem));
-      if (col) col.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
-    });
-  });
-
   function resetMallaFilters() {
     searchQuery = '';
     areaFilter = '';
     availFilter = 'all';
     if (queryInput) queryInput.value = '';
-    if (areaSelect) areaSelect.value = '';
+    document.querySelectorAll('[data-area]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.area === ''));
+    });
     document.querySelectorAll('[data-avail]').forEach(btn => {
       btn.setAttribute('aria-pressed', String(btn.dataset.avail === 'all'));
     });

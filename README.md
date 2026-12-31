@@ -5,8 +5,8 @@ Sitio web de apoyo entre pares para estudiantes de **Ingeniería Civil Industria
 ## Espacios separados en la aplicación
 
 - **Inicio (`#inicio`)** — Bienvenida, resumen en vivo de tus herramientas y acceso limpio a cada espacio.
-- **Malla y Materiales (`#materiales`)** — Malla curricular interactiva de los **11 semestres** de Ingeniería Civil Industrial UV, buscable por nombre cotidiano del ramo (sin depender de siglas), con vista completa o por semestre, panel de detalle, integración directa con la calculadora y sección separada para colecciones generales (Biblioteca digital y Logos UV).
-- **Calculadora de notas (`#calculadora`)** — Gestión de varios ramos simultáneos con reglas independientes, resumen general del semestre, estado académico por colores y texto, deshacer cambios y respaldo portable en JSON.
+- **Malla y Materiales (`#materiales`)** — Malla curricular interactiva de los **11 semestres** de Ingeniería Civil Industrial UV con 5 líneas formativas diferenciadas por color, búsqueda por nombre cotidiano, acceso directo a las 17 carpetas disponibles en Drive y sección separada para colecciones generales.
+- **Calculadora de notas (`#calculadora`)** — Gestión de varios ramos simultáneos con reglas independientes, estado académico por colores y texto, deshacer cambios e **importador de capturas de APPTUI UV** (y pegado de texto offline) 100 % en el navegador.
 - **Pomodoro (`#pomodoro`)** — Bloques configurables (`15–50 min`), contador de minutos estudiados hoy, progreso en vivo en la pestaña y en la barra superior mientras navegas otros espacios.
 - **Comunidad y Proyecto (`#comunidad`)** — Acceso a Discord, Instagram, correo de aportes, misión/valores, equipo, preguntas frecuentes y nota de privacidad local.
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'elementales-uv-v1.6.0';
+const CACHE_NAME = 'elementales-uv-v1.7.2';
 const PRECACHE_URLS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const PRECACHE_URLS = [
   './materials.js',
   './site.js',
   './grades.js',
+  './ocr.js',
   './timer.js',
   './manifest.webmanifest',
   './icons/logo-96.png',

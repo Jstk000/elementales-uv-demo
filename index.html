@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self'; worker-src 'self'; base-uri 'self'; form-action 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; manifest-src 'self'; connect-src 'self' https://cdn.jsdelivr.net blob: data:; worker-src 'self' blob:; base-uri 'self'; form-action 'self'">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <!-- LABORATORIO PERSONAL (Jstk000): eliminar esta etiqueta noindex al pasar al repositorio oficial elementalesuv/elementalesuv -->
   <meta name="robots" content="noindex">
   <title>Elementales UV · Materiales y herramientas de estudio</title>
-  <meta name="description" content="Malla curricular interactiva, materiales por ramo, calculadora de notas multirramo y sesiones Pomodoro para Ingeniería Civil Industrial UV.">
+  <meta name="description" content="Malla curricular interactiva, materiales por ramo, calculadora de notas multirramo con lectura de capturas APPTUI UV y sesiones Pomodoro para Ingeniería Civil Industrial UV.">
   <meta name="theme-color" content="#f9f6fa">
   <link rel="canonical" href="https://elementalesuv.github.io/elementalesuv/">
   <meta property="og:type" content="website">
@@ -30,6 +30,7 @@
   <script defer src="materials.js"></script>
   <script defer src="site.js"></script>
   <script defer src="grades.js"></script>
+  <script defer src="ocr.js"></script>
   <script defer src="timer.js"></script>
 </head>
 <body>
@@ -38,7 +39,7 @@
   <header>
     <div class="wrap header-inner">
       <a href="#inicio" class="brand" data-nav="inicio">
-        <img src="icons/logo-96.png" width="32" height="32" decoding="async" alt="">
+        <img src="icons/logo-96.png" width="35" height="35" decoding="async" alt="">
         <span>Elementales</span>
       </a>
 
@@ -75,44 +76,22 @@
       Sin conexión: la calculadora, el Pomodoro y la malla referencial siguen activos en tu navegador.
     </div>
 
-    <!-- VISTA 1: INICIO -->
+    <!-- VISTA 1: INICIO (limpio, sin tarjeta redundante del logo) -->
     <section id="inicio" class="view" data-view="inicio" aria-labelledby="hero-title">
       <div class="hero-stage">
-        <div>
-          <p class="eyebrow">Ingeniería Civil Industrial · UV</p>
-          <h1 id="hero-title">Estudia con el apoyo <em>de tus pares.</em></h1>
-          <p class="lede">Malla interactiva, materiales por ramo, calculadora multirramo y sesiones Pomodoro en un solo lugar.</p>
+        <p class="eyebrow">Ingeniería Civil Industrial · Universidad de Valparaíso</p>
+        <h1 id="hero-title">Estudia con el apoyo <em>de tus pares.</em></h1>
+        <p class="lede">Malla interactiva, materiales directos por ramo, calculadora de notas con lectura de capturas APPTUI UV y sesiones Pomodoro en un solo lugar.</p>
+        <div class="hero-foot">
           <div class="actions">
             <a href="#materiales" class="btn primary" data-nav="materiales">Explorar malla →</a>
             <a href="#calculadora" class="btn" data-nav="calculadora">Calculadora de notas</a>
           </div>
-        </div>
-
-        <aside class="emblem-card" aria-label="Identidad Elementales UV">
-          <div class="emblem-top">
-            <div class="emblem-halo">
-              <img src="icons/logo-96.png" width="52" height="52" decoding="async" alt="Logo Elementales eˣ">
-            </div>
-            <div class="emblem-caption">
-              <strong>Crecimiento exponencial</strong>
-              <span>La <em>eˣ</em> representa el apoyo entre pares en Ingeniería Civil Industrial UV.</span>
-            </div>
-          </div>
-          <div class="hero-stat-grid">
-            <div class="hero-stat">
-              <strong>11</strong>
-              <span>Semestres en malla</span>
-            </div>
-            <div class="hero-stat">
-              <strong id="homeActiveCourses">17</strong>
-              <span>Ramos disponibles</span>
-            </div>
-          </div>
-          <div class="emblem-foot">
-            <span>100 % gratis · sin cuentas</span>
+          <div class="hero-meta-strip">
+            <span>11 semestres · <strong id="homeActiveCourses">17</strong> ramos disponibles</span>
             <span class="soft-tag" id="homeOfflineState">Offline listo</span>
           </div>
-        </aside>
+        </div>
       </div>
 
       <div class="space-grid" aria-label="Espacios principales">
@@ -122,8 +101,8 @@
             <span class="space-arrow" aria-hidden="true">→</span>
           </div>
           <h2>Malla y materiales</h2>
-          <p>65 ramos de la carrera por nombre y colecciones de libros.</p>
-          <span class="space-meta" id="homeCatalogSummary">17 con Drive · 2 colecciones</span>
+          <p>65 ramos de la carrera por línea formativa y colecciones de libros.</p>
+          <span class="space-meta" id="homeCatalogSummary">17 disponibles · 2 colecciones</span>
         </a>
 
         <a class="space-tile" href="#calculadora" data-nav="calculadora">
@@ -132,7 +111,7 @@
             <span class="space-arrow" aria-hidden="true">→</span>
           </div>
           <h2>Calculadora</h2>
-          <p>Simula varios ramos con reglas propias y respaldo JSON.</p>
+          <p>Simula varios ramos o importa tus notas con una captura de APPTUI UV.</p>
           <span class="space-meta" id="homeCalcSummary">Sin evaluaciones aún</span>
         </a>
 
@@ -164,7 +143,7 @@
         <div class="view-head-copy">
           <p class="eyebrow">Plan de estudios ICI UV</p>
           <h2 id="materiales-title">Malla y materiales</h2>
-          <p>Haz clic en cualquier ramo para abrir su carpeta en Drive o llevarlo a tu calculadora.</p>
+          <p>Cada color agrupa una línea de la carrera. Haz clic en cualquier ramo para abrir su carpeta en Drive o llevarlo a tu calculadora.</p>
         </div>
         <div class="segmented" role="group" aria-label="Modo de visualización">
           <button id="viewModeFull" type="button" aria-pressed="true">Malla completa</button>
@@ -174,13 +153,6 @@
 
       <div class="malla-bar">
         <input type="search" id="query" aria-label="Buscar ramo por nombre, tema o sigla" placeholder="Buscar ramo (ej. Cálculo, Álgebra, Física, Finanzas...)">
-        <select id="areaFilter" aria-label="Filtrar por área formativa">
-          <option value="">Todas las áreas</option>
-          <option value="basicas">Ciencias Básicas</option>
-          <option value="ingenieria">Ingeniería y Tecnología</option>
-          <option value="gestion">Gestión y Economía</option>
-          <option value="formacion">Formación y Sello UV</option>
-        </select>
         <div class="segmented" role="group" aria-label="Filtrar por disponibilidad">
           <button type="button" data-avail="all" aria-pressed="true">Todos</button>
           <button type="button" data-avail="available" aria-pressed="false">Disponibles</button>
@@ -191,12 +163,13 @@
 
       <div class="malla-subbar">
         <p id="matches" role="status"></p>
-        <div class="year-jumps" id="yearJumps" aria-label="Saltar por año">
-          <button class="year-btn" type="button" data-jump-sem="1">Año 1</button>
-          <button class="year-btn" type="button" data-jump-sem="3">Año 2</button>
-          <button class="year-btn" type="button" data-jump-sem="5">Año 3</button>
-          <button class="year-btn" type="button" data-jump-sem="7">Año 4</button>
-          <button class="year-btn" type="button" data-jump-sem="9">Año 5–6</button>
+        <div class="area-filter-bar" role="group" aria-label="Filtrar por línea formativa">
+          <button class="area-chip all" type="button" data-area="" aria-pressed="true">Todas las áreas</button>
+          <button class="area-chip matematicas" type="button" data-area="matematicas" aria-pressed="false"><span class="area-dot" aria-hidden="true"></span>Matemáticas</button>
+          <button class="area-chip ciencias" type="button" data-area="ciencias" aria-pressed="false"><span class="area-dot" aria-hidden="true"></span>Ciencias</button>
+          <button class="area-chip ingenieria" type="button" data-area="ingenieria" aria-pressed="false"><span class="area-dot" aria-hidden="true"></span>Ingeniería</button>
+          <button class="area-chip gestion" type="button" data-area="gestion" aria-pressed="false"><span class="area-dot" aria-hidden="true"></span>Gestión</button>
+          <button class="area-chip formacion" type="button" data-area="formacion" aria-pressed="false"><span class="area-dot" aria-hidden="true"></span>Sello UV</button>
         </div>
       </div>
 
@@ -209,15 +182,7 @@
         <button id="resetMaterials" class="btn small" type="button">Mostrar toda la malla</button>
       </div>
 
-      <div class="malla-legend-foot">
-        <div class="area-legend" aria-label="Áreas formativas">
-          <span class="area-dot-label"><span class="area-swatch basicas" aria-hidden="true"></span>Ciencias Básicas</span>
-          <span class="area-dot-label"><span class="area-swatch ingenieria" aria-hidden="true"></span>Ingeniería</span>
-          <span class="area-dot-label"><span class="area-swatch gestion" aria-hidden="true"></span>Gestión</span>
-          <span class="area-dot-label"><span class="area-swatch formacion" aria-hidden="true"></span>Formación y Sello UV</span>
-        </div>
-        <span>Malla referencial de 11 semestres · Semestres I–III activos en Drive</span>
-      </div>
+      <p class="malla-footnote">Malla referencial de 11 semestres · Semestres I al III con acceso directo a sus carpetas en Google Drive.</p>
 
       <div class="collections-block" aria-labelledby="colecciones-title">
         <div class="collections-head">
@@ -234,12 +199,10 @@
         <div class="view-head-copy">
           <p class="eyebrow">Simulación por ramo</p>
           <h2 id="calculadora-title">Calculadora de notas</h2>
-          <p>Gestiona todos tus ramos con reglas independientes. Deja en blanco una prueba pendiente para calcular la nota necesaria.</p>
+          <p>Gestiona todos tus ramos con reglas independientes o importa tus notas parciales desde una captura de APPTUI UV.</p>
         </div>
         <div class="actions">
-          <button id="exportGrades" class="btn small" type="button">Exportar JSON</button>
-          <button id="importGrades" class="btn small" type="button">Importar</button>
-          <input id="importFile" type="file" accept="application/json,.json" class="sr-only" aria-label="Seleccionar respaldo JSON">
+          <button id="openOcr" class="btn primary small" type="button">Importar captura APPTUI</button>
         </div>
       </div>
 
@@ -436,7 +399,7 @@
         <div class="project-about">
           <h3>Sobre Elementales</h3>
           <p>Iniciativa estudiantil para acompañar a quienes cursan Ingeniería Civil Industrial en la Universidad de Valparaíso. La <em>eˣ</em> del logo representa el crecimiento exponencial del apoyo entre pares.</p>
-          <p><strong>Privacidad:</strong> sin cookies ni rastreadores. Tus notas y Pomodoro se guardan únicamente en tu navegador y funcionan sin conexión.</p>
+          <p><strong>Privacidad:</strong> sin cookies ni rastreadores. Tus notas, capturas y Pomodoro se procesan y guardan únicamente en tu dispositivo.</p>
           <details>
             <summary>Misión, valores y próximos pasos</summary>
             <p>Respeto, colaboración, responsabilidad, honestidad y excelencia guían el proyecto. Próximos pasos: ampliar el banco a semestres IV–XI, charlas y mentorías.</p>
@@ -478,9 +441,69 @@
     </section>
   </main>
 
-  <!-- Slide-over course detail drawer (only visible when a course is clicked) -->
+  <!-- Slide-over course detail drawer -->
   <div id="drawerBackdrop" class="drawer-backdrop" hidden></div>
   <aside id="courseDrawer" class="course-drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden></aside>
+
+  <!-- APPTUI UV Capture / Text Import Modal -->
+  <div id="ocrBackdrop" class="modal-backdrop" hidden></div>
+  <section id="ocrModal" class="ocr-modal" role="dialog" aria-modal="true" aria-labelledby="ocrTitle" hidden>
+    <div class="ocr-modal-head">
+      <h3 id="ocrTitle">Importar notas desde APPTUI UV</h3>
+      <button id="closeOcr" class="control" type="button" aria-label="Cerrar importador">×</button>
+    </div>
+
+    <div class="segmented" role="group" aria-label="Método de importación">
+      <button id="ocrTabImage" type="button" aria-pressed="true">Desde captura (APPTUI UV)</button>
+      <button id="ocrTabText" type="button" aria-pressed="false">Pegar texto (sin conexión)</button>
+    </div>
+
+    <div id="ocrImagePane">
+      <div id="ocrDropzone" class="ocr-dropzone">
+        <p>Sube una captura de pantalla de <strong>Notas Parciales</strong> en APPTUI UV, arrástrala aquí o pégala con <strong>Ctrl + V</strong>.</p>
+        <div class="actions">
+          <button id="ocrPickBtn" class="btn primary small" type="button">Elegir captura de pantalla</button>
+          <input id="ocrFile" type="file" accept="image/*" class="sr-only" aria-label="Seleccionar captura de pantalla de notas">
+        </div>
+        <img id="ocrThumb" class="ocr-thumb" alt="Vista previa de la captura cargada" hidden>
+      </div>
+    </div>
+
+    <div id="ocrTextPane" hidden>
+      <label>
+        Pega tus notas (desde Portal Académico o cualquier lista con %)
+        <textarea id="ocrTextInput" placeholder="Ejemplo:&#10;Taller 1  5%  4,7&#10;PS1  20%  4,4&#10;PS3  30%  --"></textarea>
+      </label>
+      <div class="actions">
+        <button id="ocrParseText" class="btn primary small" type="button">Detectar evaluaciones</button>
+      </div>
+    </div>
+
+    <p id="ocrStatus" class="ocr-status" role="status" hidden></p>
+    <progress id="ocrMeter" class="meter" max="100" value="0" hidden></progress>
+
+    <div id="ocrPreview" class="ocr-preview" hidden>
+      <label>
+        Nombre del ramo (opcional si creas uno nuevo)
+        <input id="ocrCourseName" maxlength="60" placeholder="Ej. Cálculo Diferencial">
+      </label>
+      <div class="ocr-preview-head" aria-hidden="true">
+        <span>Evaluación</span>
+        <span>%</span>
+        <span>Estado</span>
+        <span>Nota</span>
+        <span></span>
+      </div>
+      <div id="ocrRows"></div>
+      <p id="ocrSumNote" class="ocr-sum-note"></p>
+      <div class="actions">
+        <button id="ocrApplyCurrent" class="btn primary small" type="button">Aplicar al ramo actual</button>
+        <button id="ocrApplyNew" class="btn small" type="button">Crear ramo nuevo</button>
+      </div>
+    </div>
+
+    <p class="ocr-privacy">Tu captura se procesa directamente en tu navegador y nunca se sube a ningún servidor.</p>
+  </section>
 
   <footer>
     <div class="wrap">

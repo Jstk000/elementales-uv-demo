@@ -625,6 +625,26 @@
       }
       clearUndo();
       renderAll();
+    },
+    importRows(rawRows, mode = 'replace', suggestedName = '') {
+      const cleanRows = sanitizeRows(rawRows);
+      if (!cleanRows.length) return;
+      const previous = clone(state);
+      if (mode === 'new' && state.courses.length < MAX_COURSES) {
+        const label = String(suggestedName || '').trim().slice(0, 60) || ('Ramo ' + (state.courses.length + 1));
+        const created = makeCourse(label, { ...DEFAULT_RULES }, cleanRows);
+        state.courses.push(created);
+        state.activeId = created.id;
+        showUndo('Se creó «' + created.name + '» con ' + cleanRows.length + ' evaluaciones desde captura.', previous);
+      } else {
+        const active = getActiveCourse();
+        active.rows = cleanRows;
+        if (suggestedName && String(suggestedName).trim()) {
+          active.name = String(suggestedName).trim().slice(0, 60);
+        }
+        showUndo('Se importaron ' + cleanRows.length + ' evaluaciones en «' + (active.name || 'este ramo') + '».', previous);
+      }
+      renderAll();
     }
   };
 
@@ -710,61 +730,6 @@
   });
 
   byId('dismissUndo').addEventListener('click', clearUndo);
-
-  byId('exportGrades').addEventListener('click', () => {
-    const now = new Date();
-    const dateStamp = [
-      now.getFullYear(),
-      String(now.getMonth() + 1).padStart(2, '0'),
-      String(now.getDate()).padStart(2, '0')
-    ].join('-');
-    const payload = {
-      app: 'Elementales UV',
-      version: 3,
-      exportedAt: now.toISOString(),
-      activeId: state.activeId,
-      courses: state.courses
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'elementales-notas-' + dateStamp + '.json';
-    document.body.append(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  });
-
-  const importInput = byId('importFile');
-  byId('importGrades').addEventListener('click', () => {
-    importInput.value = '';
-    importInput.click();
-  });
-
-  importInput.addEventListener('change', () => {
-    const file = importInput.files?.[0];
-    if (!file) return;
-    if (file.size > MAX_IMPORT_BYTES) {
-      showUndo('El archivo supera el límite de 256 KB.', clone(state));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const parsed = JSON.parse(String(reader.result || ''));
-        const nextState = sanitizeState(parsed);
-        if (!nextState) throw new Error('invalid');
-        const previous = clone(state);
-        state = nextState;
-        showUndo('Se importaron ' + state.courses.length + (state.courses.length === 1 ? ' ramo.' : ' ramos.'), previous);
-        renderAll();
-      } catch {
-        showUndo('Archivo inválido: selecciona un respaldo JSON de Elementales UV.', clone(state));
-      }
-    };
-    reader.readAsText(file);
-  });
 
   renderAll();
 })();
