@@ -3,10 +3,8 @@
  * Carrera: Ingeniería Civil Industrial — Universidad de Valparaíso (11 semestres).
  *
  * Cómo habilitar material futuro:
- * - Para activar una carpeta general de semestre: pega la URL de Google Drive en `folderUrl` del semestre.
- * - Para activar una carpeta directa de un ramo específico: pega la URL de Google Drive en `url` del ramo.
- * - Si un ramo no tiene `url` propia pero su semestre sí tiene `folderUrl`, el sitio indicará automáticamente
- *   que el material está dentro de la carpeta del semestre y abrirá ese enlace.
+ * - Para activar una carpeta directa de un ramo específico: pega la URL de Google Drive en `url`.
+ * - Para activar una carpeta general de semestre: pega la URL de Google Drive en `folderUrl`.
  *
  * Nota de seguridad: todas las URLs deben comenzar con "https://".
  */
@@ -54,7 +52,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Desafíos de Ingeniería',
           code: 'ING111',
           area: 'ingenieria',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/10jU2h0jWnxYMm4wBRTHOJxvMjguKpsX8?usp=drive_link',
           keywords: 'introduccion ingenieria proyectos desafios taller'
         },
         {
@@ -79,7 +77,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Cálculo Diferencial',
           code: 'MAT121',
           area: 'basicas',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1NyLforzFM2jqNmo5T3xoOSqPF6PxjAgI?usp=drive_link',
           keywords: 'calculo 1 derivadas limites continuidad matematicas mate'
         },
         {
@@ -87,7 +85,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Álgebra',
           code: 'MAT122',
           area: 'basicas',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1R7gSWfy-Nh5BYBIuAk_7MlI6LyS-JLVj?usp=drive_link',
           keywords: 'algebra 1 logica conjuntos polinomios complejos matrices matematicas'
         },
         {
@@ -95,7 +93,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Fundamentos de Física',
           code: 'FIS111',
           area: 'basicas',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/12UurZmT2sY8J0bnJjHFvQpxQfQNpaU2-?usp=drive_link',
           keywords: 'fisica 1 vectores cinematica medicion ciencias'
         },
         {
@@ -103,7 +101,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Programación',
           code: 'PRO121',
           area: 'ingenieria',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1iyl_t5DLGdN4cyFXfRQkWfFn6g7utluF?usp=drive_link',
           keywords: 'progra 2 python estructuras datos algoritmos software'
         },
         {
@@ -111,7 +109,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Ingeniería, Innovación y Emprendimiento',
           code: 'ING121',
           area: 'gestion',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1yyR1BjMUx9emEBwA0yTJVqNzAJZ-t08i?usp=drive_link',
           keywords: 'innovacion emprendimiento negocios creatividad proyectos'
         }
       ]
@@ -128,7 +126,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Cálculo Integral y Series',
           code: 'MAT211',
           area: 'basicas',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1uDwAERK1R6XcFZ2falbrelr5hOmcvnw4?usp=drive_link',
           keywords: 'calculo 2 integrales series sucesiones matematicas'
         },
         {
@@ -136,7 +134,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Álgebra Lineal',
           code: 'MAT212',
           area: 'basicas',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1npIdu91fEZgSFW6X4QjbgqtLMJdNVbWm?usp=drive_link',
           keywords: 'algebra 2 matrices vectores espacios vectoriales valores propios'
         },
         {
@@ -144,7 +142,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Física Mecánica',
           code: 'FIS211',
           area: 'basicas',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1Dl848Xrol7QVVGxrqL7LPFOvffTXrFej?usp=drive_link',
           keywords: 'fisica 2 dinamica leyes newton energia rotacion mecanica'
         },
         {
@@ -152,7 +150,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Tópicos de Formación General para Ingeniería Industrial',
           code: 'EII211',
           area: 'formacion',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1ljM2r98bAWVfeetAuu0nFo_Wls274Gxs?usp=drive_link',
           keywords: 'topicos formacion general industrial introduccion'
         },
         {
@@ -160,7 +158,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Alfabetización Académica para Ingeniería I',
           code: 'EII212',
           area: 'formacion',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1ohORYIWOcpmaMU_S5GviULsFN3ZtTNlP?usp=drive_link',
           keywords: 'alfabetizacion academica lectura escritura informes comunicacion'
         },
         {
@@ -168,7 +166,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'TIPE Sello UV I',
           code: 'EII213',
           area: 'formacion',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1_n4xeDD5LDI_Bvh5-JNQqMipR3rqsyEF?usp=drive_link',
           keywords: 'tipe sello uv aprendizaje servicio vinculacion'
         },
         {
@@ -176,7 +174,7 @@ window.ELEMENTALES_CATALOG = {
           name: 'Idioma I',
           code: 'EII214',
           area: 'formacion',
-          url: '',
+          url: 'https://drive.google.com/drive/folders/1g2GKHiNQUinhRPZHnzK5j2YwxymRS3ef?usp=drive_link',
           keywords: 'ingles idioma 1 lenguaje'
         }
       ]
@@ -188,54 +186,12 @@ window.ELEMENTALES_CATALOG = {
       title: 'Cuarto Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's4-calc-vv',
-          name: 'Cálculo en Varias Variables',
-          code: '',
-          area: 'basicas',
-          url: '',
-          keywords: 'calculo 3 multivariable derivadas parciales integrales multiples'
-        },
-        {
-          id: 's4-edo',
-          name: 'Ecuaciones Diferenciales Ordinarias',
-          code: '',
-          area: 'basicas',
-          url: '',
-          keywords: 'edo ecuaciones diferenciales laplace matematicas'
-        },
-        {
-          id: 's4-fis-calor',
-          name: 'Física: Calor y Ondas',
-          code: '',
-          area: 'basicas',
-          url: '',
-          keywords: 'fisica 3 calor ondas fluidos temperatura oscilaciones'
-        },
-        {
-          id: 's4-admin',
-          name: 'Administración de Empresas y Organizaciones',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'administracion empresas organizaciones gestion liderazgo'
-        },
-        {
-          id: 's4-tipe2',
-          name: 'TIPE Sello UV II',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'tipe sello uv 2 aprendizaje servicio'
-        },
-        {
-          id: 's4-idioma2',
-          name: 'Idioma II',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'ingles idioma 2'
-        }
+        { id: 's4-calc-vv', name: 'Cálculo en Varias Variables', code: '', area: 'basicas', url: '', keywords: 'calculo 3 multivariable derivadas parciales integrales multiples' },
+        { id: 's4-edo', name: 'Ecuaciones Diferenciales Ordinarias', code: '', area: 'basicas', url: '', keywords: 'edo ecuaciones diferenciales laplace matematicas' },
+        { id: 's4-fis-calor', name: 'Física: Calor y Ondas', code: '', area: 'basicas', url: '', keywords: 'fisica 3 calor ondas fluidos temperatura oscilaciones' },
+        { id: 's4-admin', name: 'Administración de Empresas y Organizaciones', code: '', area: 'gestion', url: '', keywords: 'administracion empresas organizaciones gestion liderazgo' },
+        { id: 's4-tipe2', name: 'TIPE Sello UV II', code: '', area: 'formacion', url: '', keywords: 'tipe sello uv 2 aprendizaje servicio' },
+        { id: 's4-idioma2', name: 'Idioma II', code: '', area: 'formacion', url: '', keywords: 'ingles idioma 2' }
       ]
     },
     {
@@ -245,70 +201,14 @@ window.ELEMENTALES_CATALOG = {
       title: 'Quinto Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's5-electro',
-          name: 'Física: Electromagnetismo',
-          code: '',
-          area: 'basicas',
-          url: '',
-          keywords: 'fisica 4 electromagnetismo electricidad magnetismo circuitos'
-        },
-        {
-          id: 's5-est-prob',
-          name: 'Estadística y Probabilidades',
-          code: '',
-          area: 'basicas',
-          url: '',
-          keywords: 'estadistica probabilidades distribuciones variables aleatorias datos'
-        },
-        {
-          id: 's5-termo',
-          name: 'Termodinámica',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'termodinamica energia entropia ciclos calor ingenieria'
-        },
-        {
-          id: 's5-materiales',
-          name: 'Análisis de Materiales y Diseño de Productos',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'materiales diseno productos manufactura cad'
-        },
-        {
-          id: 's5-datascience',
-          name: 'Principios de Data Science',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'ciencia de datos data science python analitica machine learning'
-        },
-        {
-          id: 's5-contable',
-          name: 'Análisis Financiero y Contable',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'contabilidad finanzas estados financieros balance'
-        },
-        {
-          id: 's5-idioma3',
-          name: 'Idioma III',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'ingles idioma 3'
-        },
-        {
-          id: 's5-practica-basica',
-          name: 'Práctica Básica',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'practica basica operativa industria'
-        }
+        { id: 's5-electro', name: 'Física: Electromagnetismo', code: '', area: 'basicas', url: '', keywords: 'fisica 4 electromagnetismo electricidad magnetismo circuitos' },
+        { id: 's5-est-prob', name: 'Estadística y Probabilidades', code: '', area: 'basicas', url: '', keywords: 'estadistica probabilidades distribuciones variables aleatorias datos' },
+        { id: 's5-termo', name: 'Termodinámica', code: '', area: 'ingenieria', url: '', keywords: 'termodinamica energia entropia ciclos calor ingenieria' },
+        { id: 's5-materiales', name: 'Análisis de Materiales y Diseño de Productos', code: '', area: 'ingenieria', url: '', keywords: 'materiales diseno productos manufactura cad' },
+        { id: 's5-datascience', name: 'Principios de Data Science', code: '', area: 'ingenieria', url: '', keywords: 'ciencia de datos data science python analitica machine learning' },
+        { id: 's5-contable', name: 'Análisis Financiero y Contable', code: '', area: 'gestion', url: '', keywords: 'contabilidad finanzas estados financieros balance' },
+        { id: 's5-idioma3', name: 'Idioma III', code: '', area: 'formacion', url: '', keywords: 'ingles idioma 3' },
+        { id: 's5-practica-basica', name: 'Práctica Básica', code: '', area: 'formacion', url: '', keywords: 'practica basica operativa industria' }
       ]
     },
     {
@@ -318,54 +218,12 @@ window.ELEMENTALES_CATALOG = {
       title: 'Sexto Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's6-inferencia',
-          name: 'Inferencia Estadística',
-          code: '',
-          area: 'basicas',
-          url: '',
-          keywords: 'estadistica 2 inferencia hipotesis regresion intervalos confianza'
-        },
-        {
-          id: 's6-sistemico',
-          name: 'Pensamiento Sistémico',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'sistemas pensamiento sistemico complejidad modelado'
-        },
-        {
-          id: 's6-costos',
-          name: 'Gestión Presupuestaria y Costos',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'costos presupuestos contabilidad gestion finanzas'
-        },
-        {
-          id: 's6-economia',
-          name: 'Microeconomía y Macroeconomía',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'economia microeconomia macroeconomia oferta demanda mercados'
-        },
-        {
-          id: 's6-alfa2',
-          name: 'Alfabetización Académica para Ingeniería II',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'alfabetizacion academica 2 comunicacion informes'
-        },
-        {
-          id: 's6-idioma4',
-          name: 'Idioma IV',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'ingles idioma 4'
-        }
+        { id: 's6-inferencia', name: 'Inferencia Estadística', code: '', area: 'basicas', url: '', keywords: 'estadistica 2 inferencia hipotesis regresion intervalos confianza' },
+        { id: 's6-sistemico', name: 'Pensamiento Sistémico', code: '', area: 'ingenieria', url: '', keywords: 'sistemas pensamiento sistemico complejidad modelado' },
+        { id: 's6-costos', name: 'Gestión Presupuestaria y Costos', code: '', area: 'gestion', url: '', keywords: 'costos presupuestos contabilidad gestion finanzas' },
+        { id: 's6-economia', name: 'Microeconomía y Macroeconomía', code: '', area: 'gestion', url: '', keywords: 'economia microeconomia macroeconomia oferta demanda mercados' },
+        { id: 's6-alfa2', name: 'Alfabetización Académica para Ingeniería II', code: '', area: 'formacion', url: '', keywords: 'alfabetizacion academica 2 comunicacion informes' },
+        { id: 's6-idioma4', name: 'Idioma IV', code: '', area: 'formacion', url: '', keywords: 'ingles idioma 4' }
       ]
     },
     {
@@ -375,54 +233,12 @@ window.ELEMENTALES_CATALOG = {
       title: 'Séptimo Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's7-procesos',
-          name: 'Procesos Industriales',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'procesos industriales produccion operaciones plantas'
-        },
-        {
-          id: 's7-modelamiento',
-          name: 'Modelamiento',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'modelamiento matematico optimizacion modelos'
-        },
-        {
-          id: 's7-sistemas-info',
-          name: 'Sistemas de Información y Administración de Datos',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'bases de datos sql sistemas informacion ti erp'
-        },
-        {
-          id: 's7-talento',
-          name: 'Gestión de Talento en las Organizaciones',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'recursos humanos personas talento organizaciones rrhh'
-        },
-        {
-          id: 's7-circular',
-          name: 'Economía Circular y Sostenibilidad',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'economia circular sustentabilidad sostenibilidad medioambiente'
-        },
-        {
-          id: 's7-innovacion',
-          name: 'Gestión de la Innovación y Emprendimiento',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'innovacion emprendimiento negocios startups'
-        }
+        { id: 's7-procesos', name: 'Procesos Industriales', code: '', area: 'ingenieria', url: '', keywords: 'procesos industriales produccion operaciones plantas' },
+        { id: 's7-modelamiento', name: 'Modelamiento', code: '', area: 'ingenieria', url: '', keywords: 'modelamiento matematico optimizacion modelos' },
+        { id: 's7-sistemas-info', name: 'Sistemas de Información y Administración de Datos', code: '', area: 'ingenieria', url: '', keywords: 'bases de datos sql sistemas informacion ti erp' },
+        { id: 's7-talento', name: 'Gestión de Talento en las Organizaciones', code: '', area: 'gestion', url: '', keywords: 'recursos humanos personas talento organizaciones rrhh' },
+        { id: 's7-circular', name: 'Economía Circular y Sostenibilidad', code: '', area: 'gestion', url: '', keywords: 'economia circular sustentabilidad sostenibilidad medioambiente' },
+        { id: 's7-innovacion', name: 'Gestión de la Innovación y Emprendimiento', code: '', area: 'gestion', url: '', keywords: 'innovacion emprendimiento negocios startups' }
       ]
     },
     {
@@ -432,54 +248,12 @@ window.ELEMENTALES_CATALOG = {
       title: 'Octavo Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's8-gop1',
-          name: 'Gestión de Operaciones I',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'operaciones 1 produccion inventarios planificacion calidad'
-        },
-        {
-          id: 's8-io',
-          name: 'Investigación de Operaciones',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'investigacion operaciones io programacion lineal simplex optimizacion'
-        },
-        {
-          id: 's8-bi',
-          name: 'Visualización de Datos e Inteligencia de Negocios',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'power bi tableau dashboards inteligencia negocios analytics datos'
-        },
-        {
-          id: 's8-estrategia-neg',
-          name: 'Análisis y Estrategia de Negocios',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'estrategia negocios competitividad analisis mercado'
-        },
-        {
-          id: 's8-ing-econ',
-          name: 'Ingeniería Económica',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'ingenieria economica van tir flujo caja interes evaluacion'
-        },
-        {
-          id: 's8-licenciatura',
-          name: 'Proyecto de Licenciatura',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'licenciatura tesis proyecto integrador investigacion'
-        }
+        { id: 's8-gop1', name: 'Gestión de Operaciones I', code: '', area: 'ingenieria', url: '', keywords: 'operaciones 1 produccion inventarios planificacion calidad' },
+        { id: 's8-io', name: 'Investigación de Operaciones', code: '', area: 'ingenieria', url: '', keywords: 'investigacion operaciones io programacion lineal simplex optimizacion' },
+        { id: 's8-bi', name: 'Visualización de Datos e Inteligencia de Negocios', code: '', area: 'ingenieria', url: '', keywords: 'power bi tableau dashboards inteligencia negocios analytics datos' },
+        { id: 's8-estrategia-neg', name: 'Análisis y Estrategia de Negocios', code: '', area: 'gestion', url: '', keywords: 'estrategia negocios competitividad analisis mercado' },
+        { id: 's8-ing-econ', name: 'Ingeniería Económica', code: '', area: 'gestion', url: '', keywords: 'ingenieria economica van tir flujo caja interes evaluacion' },
+        { id: 's8-licenciatura', name: 'Proyecto de Licenciatura', code: '', area: 'formacion', url: '', keywords: 'licenciatura tesis proyecto integrador investigacion' }
       ]
     },
     {
@@ -489,54 +263,12 @@ window.ELEMENTALES_CATALOG = {
       title: 'Noveno Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's9-gop2',
-          name: 'Gestión de Operaciones II',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'operaciones 2 lean manufactura servicios capacidad'
-        },
-        {
-          id: 's9-simulacion',
-          name: 'Simulación de Procesos y Sistemas',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'simulacion procesos sistemas colas eventos discretos arena'
-        },
-        {
-          id: 's9-energia',
-          name: 'Gestión Energética',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'energia eficiencia energetica renovables gestion'
-        },
-        {
-          id: 's9-dir-estrategica',
-          name: 'Dirección Estratégica',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'direccion estrategica gerencia estrategia organizacional'
-        },
-        {
-          id: 's9-eval-proy',
-          name: 'Formulación y Evaluación de Proyectos',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'evaluacion proyectos formulacion inversion van tir'
-        },
-        {
-          id: 's9-des-org',
-          name: 'Desarrollo Organizacional',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'desarrollo organizacional cultura cambio empresas'
-        }
+        { id: 's9-gop2', name: 'Gestión de Operaciones II', code: '', area: 'ingenieria', url: '', keywords: 'operaciones 2 lean manufactura servicios capacidad' },
+        { id: 's9-simulacion', name: 'Simulación de Procesos y Sistemas', code: '', area: 'ingenieria', url: '', keywords: 'simulacion procesos sistemas colas eventos discretos arena' },
+        { id: 's9-energia', name: 'Gestión Energética', code: '', area: 'ingenieria', url: '', keywords: 'energia eficiencia energetica renovables gestion' },
+        { id: 's9-dir-estrategica', name: 'Dirección Estratégica', code: '', area: 'gestion', url: '', keywords: 'direccion estrategica gerencia estrategia organizacional' },
+        { id: 's9-eval-proy', name: 'Formulación y Evaluación de Proyectos', code: '', area: 'gestion', url: '', keywords: 'evaluacion proyectos formulacion inversion van tir' },
+        { id: 's9-des-org', name: 'Desarrollo Organizacional', code: '', area: 'gestion', url: '', keywords: 'desarrollo organizacional cultura cambio empresas' }
       ]
     },
     {
@@ -546,62 +278,13 @@ window.ELEMENTALES_CATALOG = {
       title: 'Décimo Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's10-supply',
-          name: 'Gestión de la Cadena de Suministros (Supply Chain)',
-          code: '',
-          area: 'ingenieria',
-          url: '',
-          keywords: 'logistica supply chain cadena suministros distribucion transporte'
-        },
-        {
-          id: 's10-riesgos',
-          name: 'Gestión de Riesgos',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'riesgos mitigacion control continuidad'
-        },
-        {
-          id: 's10-pm',
-          name: 'Project Management',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'gestion proyectos pmi agile scrum carta gantt'
-        },
-        {
-          id: 's10-marketing',
-          name: 'Estrategia de Marketing',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'marketing mercadeo clientes posicionamiento ventas'
-        },
-        {
-          id: 's10-finanzas',
-          name: 'Finanzas',
-          code: '',
-          area: 'gestion',
-          url: '',
-          keywords: 'finanzas corporativas inversiones riesgo capital mercados'
-        },
-        {
-          id: 's10-comunicacion',
-          name: 'Taller de Comunicación Efectiva',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'comunicacion efectiva presentaciones oratoria'
-        },
-        {
-          id: 's10-electivo1',
-          name: 'Electivo Profesional I',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'electivo profesional especialidad 1'
-        }
+        { id: 's10-supply', name: 'Gestión de la Cadena de Suministros (Supply Chain)', code: '', area: 'ingenieria', url: '', keywords: 'logistica supply chain cadena suministros distribucion transporte' },
+        { id: 's10-riesgos', name: 'Gestión de Riesgos', code: '', area: 'gestion', url: '', keywords: 'riesgos mitigacion control continuidad' },
+        { id: 's10-pm', name: 'Project Management', code: '', area: 'gestion', url: '', keywords: 'gestion proyectos pmi agile scrum carta gantt' },
+        { id: 's10-marketing', name: 'Estrategia de Marketing', code: '', area: 'gestion', url: '', keywords: 'marketing mercadeo clientes posicionamiento ventas' },
+        { id: 's10-finanzas', name: 'Finanzas', code: '', area: 'gestion', url: '', keywords: 'finanzas corporativas inversiones riesgo capital mercados' },
+        { id: 's10-comunicacion', name: 'Taller de Comunicación Efectiva', code: '', area: 'formacion', url: '', keywords: 'comunicacion efectiva presentaciones oratoria' },
+        { id: 's10-electivo1', name: 'Electivo Profesional I', code: '', area: 'formacion', url: '', keywords: 'electivo profesional especialidad 1' }
       ]
     },
     {
@@ -611,30 +294,9 @@ window.ELEMENTALES_CATALOG = {
       title: 'Undécimo Semestre',
       folderUrl: '',
       courses: [
-        {
-          id: 's11-titulo',
-          name: 'Proyecto de Título',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'memoria tesis proyecto titulo titulacion egreso'
-        },
-        {
-          id: 's11-practica-prof',
-          name: 'Práctica Profesional',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'practica profesional empresa titulacion'
-        },
-        {
-          id: 's11-electivo2',
-          name: 'Electivo Profesional II',
-          code: '',
-          area: 'formacion',
-          url: '',
-          keywords: 'electivo profesional especialidad 2'
-        }
+        { id: 's11-titulo', name: 'Proyecto de Título', code: '', area: 'formacion', url: '', keywords: 'memoria tesis proyecto titulo titulacion egreso' },
+        { id: 's11-practica-prof', name: 'Práctica Profesional', code: '', area: 'formacion', url: '', keywords: 'practica profesional empresa titulacion' },
+        { id: 's11-electivo2', name: 'Electivo Profesional II', code: '', area: 'formacion', url: '', keywords: 'electivo profesional especialidad 2' }
       ]
     }
   ],

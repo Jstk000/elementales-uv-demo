@@ -34,7 +34,7 @@ function isSafeHttpsUrl(raw) {
       themeBtn.setAttribute('aria-label', dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', dark ? '#171420' : '#ffffff');
+    if (metaTheme) metaTheme.setAttribute('content', dark ? '#14101b' : '#f9f6fa');
   }
 
   syncThemeUI(document.documentElement.classList.contains('dark'));
@@ -147,34 +147,24 @@ function isSafeHttpsUrl(raw) {
   function courseMaterialInfo(course, semester) {
     const hasDirect = isSafeHttpsUrl(course.url);
     const hasSemester = isSafeHttpsUrl(semester.folderUrl);
-    if (hasDirect) {
+    if (hasDirect || hasSemester) {
       return {
-        kind: 'direct',
+        kind: 'available',
         available: true,
-        shortLabel: '● Drive',
-        badge: 'Carpeta directa',
-        url: course.url,
-        semesterUrl: hasSemester ? semester.folderUrl : '',
-        cta: 'Abrir carpeta del ramo ↗',
-        explanation: 'Carpeta propia en Google Drive con apuntes, guías y evaluaciones.'
-      };
-    }
-    if (hasSemester) {
-      return {
-        kind: 'semester',
-        available: true,
-        shortLabel: '○ Semestre',
-        badge: 'En carpeta semestral',
-        url: semester.folderUrl,
-        semesterUrl: '',
-        cta: 'Abrir ' + semester.title + ' en Drive ↗',
-        explanation: 'Disponible dentro de la carpeta general de ' + semester.title + ' en Google Drive.'
+        shortLabel: '● Disponible',
+        badge: 'Disponible',
+        url: hasDirect ? course.url : semester.folderUrl,
+        semesterUrl: hasDirect && hasSemester && course.url !== semester.folderUrl ? semester.folderUrl : '',
+        cta: hasDirect ? 'Abrir carpeta del ramo ↗' : 'Abrir ' + semester.title + ' en Drive ↗',
+        explanation: hasDirect
+          ? 'Acceso directo a la carpeta de este ramo en Google Drive con apuntes, guías y material de apoyo.'
+          : 'Material disponible dentro de la carpeta de ' + semester.title + ' en Google Drive.'
       };
     }
     return {
       kind: 'soon',
       available: false,
-      shortLabel: '· Próximo',
+      shortLabel: 'Próximamente',
       badge: 'Próximamente',
       url: '',
       semesterUrl: '',
@@ -233,8 +223,8 @@ function isSafeHttpsUrl(raw) {
     head.className = 'drawer-head';
 
     const semTag = document.createElement('span');
-    semTag.className = 'mono-tag';
-    semTag.textContent = 'SEMESTRE ' + semester.roman + ' · AÑO ' + semester.year;
+    semTag.className = 'soft-tag';
+    semTag.textContent = 'Semestre ' + semester.roman + ' · Año ' + semester.year;
 
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
@@ -253,7 +243,7 @@ function isSafeHttpsUrl(raw) {
     areaTag.textContent = areaMeta.label;
 
     const statusPill = document.createElement('span');
-    statusPill.className = 'status-pill ' + (info.kind === 'direct' ? 'ok' : info.kind === 'semester' ? 'neutral' : 'warn');
+    statusPill.className = 'status-pill ' + (info.available ? 'ok' : 'neutral');
     statusPill.textContent = info.badge;
 
     meta.append(areaTag, statusPill);
@@ -590,7 +580,7 @@ function isSafeHttpsUrl(raw) {
   if (activeCountEl) activeCountEl.textContent = String(availableCount);
   const homeCatalogSummary = byId('homeCatalogSummary');
   if (homeCatalogSummary) {
-    homeCatalogSummary.textContent = availableCount + ' con Drive · ' + (catalog.collections || []).length + ' colecciones';
+    homeCatalogSummary.textContent = availableCount + ' disponibles · ' + (catalog.collections || []).length + ' colecciones';
   }
 
   // Bind Malla controls

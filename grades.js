@@ -385,8 +385,8 @@
 
     countsEl.replaceChildren();
     const totalPill = document.createElement('span');
-    totalPill.className = 'mono-tag';
-    totalPill.textContent = state.courses.length + (state.courses.length === 1 ? ' RAMO' : ' RAMOS');
+    totalPill.className = 'soft-tag';
+    totalPill.textContent = state.courses.length + (state.courses.length === 1 ? ' ramo' : ' ramos');
     countsEl.append(totalPill);
 
     [

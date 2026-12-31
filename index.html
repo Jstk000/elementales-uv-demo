@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex">
   <title>Elementales UV · Materiales y herramientas de estudio</title>
   <meta name="description" content="Malla curricular interactiva, materiales por ramo, calculadora de notas multirramo y sesiones Pomodoro para Ingeniería Civil Industrial UV.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" content="#f9f6fa">
   <link rel="canonical" href="https://elementalesuv.github.io/elementalesuv/">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_CL">
@@ -88,10 +88,15 @@
           </div>
         </div>
 
-        <aside class="hero-visual" aria-label="Resumen de la plataforma">
-          <div class="hero-visual-top">
-            <span class="mono-tag">eˣ · ICI UV</span>
-            <span class="mono-tag" id="homeOfflineState">Offline listo</span>
+        <aside class="emblem-card" aria-label="Identidad Elementales UV">
+          <div class="emblem-top">
+            <div class="emblem-halo">
+              <img src="icons/logo-96.png" width="52" height="52" decoding="async" alt="Logo Elementales eˣ">
+            </div>
+            <div class="emblem-caption">
+              <strong>Crecimiento exponencial</strong>
+              <span>La <em>eˣ</em> representa el apoyo entre pares en Ingeniería Civil Industrial UV.</span>
+            </div>
           </div>
           <div class="hero-stat-grid">
             <div class="hero-stat">
@@ -100,12 +105,12 @@
             </div>
             <div class="hero-stat">
               <strong id="homeActiveCourses">17</strong>
-              <span>Ramos con Drive</span>
+              <span>Ramos disponibles</span>
             </div>
           </div>
-          <div class="hero-visual-foot">
+          <div class="emblem-foot">
             <span>100 % gratis · sin cuentas</span>
-            <strong>Local y privado</strong>
+            <span class="soft-tag" id="homeOfflineState">Offline listo</span>
           </div>
         </aside>
       </div>
@@ -178,8 +183,8 @@
         </select>
         <div class="segmented" role="group" aria-label="Filtrar por disponibilidad">
           <button type="button" data-avail="all" aria-pressed="true">Todos</button>
-          <button type="button" data-avail="available" aria-pressed="false">Con Drive</button>
-          <button type="button" data-avail="soon" aria-pressed="false">Próximos</button>
+          <button type="button" data-avail="available" aria-pressed="false">Disponibles</button>
+          <button type="button" data-avail="soon" aria-pressed="false">Próximamente</button>
         </div>
         <button id="clearFilters" class="text-btn" type="button" hidden>Limpiar</button>
       </div>
