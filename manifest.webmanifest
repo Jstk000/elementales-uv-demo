@@ -1,13 +1,13 @@
 {
   "name": "Elementales UV · Materiales y herramientas de estudio",
   "short_name": "Elementales UV",
-  "description": "Banco de materiales, calculadora de notas multirramo y temporizador Pomodoro para Ingeniería Civil Industrial UV.",
+  "description": "Malla curricular interactiva, materiales por ramo, calculadora multirramo y Pomodoro para Ingeniería Civil Industrial UV.",
   "lang": "es-CL",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#fbf8f5",
-  "theme_color": "#851925",
+  "background_color": "#faf9fc",
+  "theme_color": "#c91822",
   "icons": [
     {
       "src": "icons/icon-192.png",

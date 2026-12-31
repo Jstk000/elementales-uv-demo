@@ -105,7 +105,7 @@
   const getActiveCourse = () => state.courses.find(c => c.id === state.activeId) || state.courses[0];
   const saveState = () => storage.set(STORAGE_KEY, JSON.stringify(state));
 
-  // Pure integer grade arithmetic (thousandths of grade, hundredths of percent)
+  // Exact integer arithmetic
   const fmt = (value, digits = 3) => value.toLocaleString('es-CL', { maximumFractionDigits: digits });
   const gradeText = value => value.toFixed(1).replace('.', ',');
 
@@ -125,8 +125,8 @@
   }
 
   function formatNeeded(tenths) {
-    if (tenths <= 10) return 'basta la nota mínima (1,0)';
-    if (tenths > 70) return 'inalcanzable aun con 7,0';
+    if (tenths <= 10) return 'basta 1,0';
+    if (tenths > 70) return 'inalcanzable con 7,0';
     return gradeText(tenths / 10);
   }
 
@@ -154,7 +154,7 @@
         badge: 'Revisión',
         title: 'Revisa las reglas del ramo.',
         summaryLine: 'Reglas por corregir',
-        lines: ['Usa mínimos de 1,0 a 7,0 con un decimal. El mínimo para ir a examen debe ser menor que el de eximición.'],
+        lines: ['Usa mínimos de 1,0 a 7,0 con un decimal (el mínimo de examen debe ser menor al de eximición).'],
         evaluatedPct: 0,
         assignedPct: 0
       };
@@ -165,8 +165,8 @@
         status: 'error',
         badge: 'Revisión',
         title: 'Revisa la ponderación del examen.',
-        summaryLine: 'Ponderación de examen inválida',
-        lines: ['Ingresa un porcentaje mayor que 0 y hasta 100 % en «Reglas del ramo».'],
+        summaryLine: 'Ponderación inválida',
+        lines: ['Ingresa un porcentaje entre 1 y 100 % en «Reglas del ramo».'],
         evaluatedPct: 0,
         assignedPct: 0
       };
@@ -184,7 +184,6 @@
       const g = rawG.trim();
 
       if (!name && !w && !g) continue;
-
       if (name && !w && !g) {
         incompleteNames.push(name);
         continue;
@@ -196,7 +195,7 @@
           status: 'error',
           badge: 'Revisión',
           title: 'Revisa la ponderación de la evaluación ' + (i + 1) + '.',
-          summaryLine: 'Falta ponderación válida',
+          summaryLine: 'Falta ponderación',
           lines: ['Ingresa un porcentaje mayor que 0 con hasta dos decimales.'],
           evaluatedPct: Math.min(100, (known + simulated) / 100),
           assignedPct: Math.min(100, assigned / 100)
@@ -204,7 +203,6 @@
       }
 
       assigned += pct;
-
       if (type === 'pending' && !g) continue;
 
       const mark = grade(g);
@@ -214,7 +212,7 @@
           badge: 'Revisión',
           title: 'Revisa la nota de la evaluación ' + (i + 1) + '.',
           summaryLine: 'Nota fuera de rango',
-          lines: ['Ingresa un valor entre 1,0 y 7,0. Para una evaluación pendiente puedes dejar la simulación vacía.'],
+          lines: ['Ingresa una nota entre 1,0 y 7,0 (o déjala vacía si está pendiente).'],
           evaluatedPct: Math.min(100, (known + simulated) / 100),
           assignedPct: Math.min(100, assigned / 100)
         };
@@ -230,23 +228,21 @@
         status: 'error',
         badge: 'Revisión',
         title: 'Las ponderaciones superan el 100 %.',
-        summaryLine: 'Suma ' + fmt(assigned / 100) + ' % (>100 %)',
-        lines: ['Actualmente tus evaluaciones suman ' + fmt(assigned / 100) + ' %. Ajusta los porcentajes para no exceder el 100 %.'],
+        summaryLine: 'Suma ' + fmt(assigned / 100) + ' %',
+        lines: ['Ajusta los porcentajes para no exceder el 100 %.'],
         evaluatedPct: Math.min(100, (known + simulated) / 100),
         assignedPct: 100
       };
     }
 
     if (!assigned) {
-      const lines = ['También puedes cargar un ejemplo o agregar ramos directamente desde la malla curricular.'];
-      if (incompleteNames.length) {
-        lines.unshift('Aún falta indicar la ponderación (%) de: ' + incompleteNames.join(', ') + '.');
-      }
+      const lines = ['También puedes cargar un ejemplo o traer ramos desde la Malla.'];
+      if (incompleteNames.length) lines.unshift('Falta ponderación (%) para: ' + incompleteNames.join(', ') + '.');
       return {
         status: 'neutral',
         badge: 'Sin datos',
-        title: 'Agrega la ponderación de tu primera evaluación.',
-        summaryLine: 'Sin evaluaciones ingresadas',
+        title: 'Ingresa la ponderación de tu primera evaluación.',
+        summaryLine: 'Sin evaluaciones',
         lines,
         evaluatedPct: 0,
         assignedPct: 0
@@ -255,22 +251,21 @@
 
     const remaining = 10000 - known - simulated;
     const evaluatedPct = (known + simulated) / 100;
-    const progress = fmt(known / 100) + ' % confirmado · ' + fmt(simulated / 100) + ' % simulado · ' + fmt(remaining / 100) + ' % por estimar.';
+    const progress = fmt(known / 100) + ' % confirmado · ' + fmt(simulated / 100) + ' % simulado · ' + fmt(remaining / 100) + ' % pendiente.';
 
     if (remaining) {
       const needDirect = neededTenths(direct, contribution, remaining, round);
       const needEligible = neededTenths(eligible, contribution, remaining, round);
       const lines = [
         progress,
-        'Para eximirte (' + settings.direct + '): ' + formatNeeded(needDirect) + '.',
-        'Para tener derecho a examen (' + settings.eligible + '): ' + formatNeeded(needEligible) + '.'
+        'Para eximirte (' + settings.direct + '): ' + formatNeeded(needDirect) + ' · Para examen (' + settings.eligible + '): ' + formatNeeded(needEligible) + '.'
       ];
 
       if (assigned < 10000) {
-        lines.push('Queda un ' + fmt((10000 - assigned) / 100) + ' % sin asignar a evaluaciones. Se incluye en lo pendiente.');
+        lines.push('Queda un ' + fmt((10000 - assigned) / 100) + ' % sin asignar (incluido en lo pendiente).');
       }
       if (incompleteNames.length) {
-        lines.push('Sin ponderación todavía (no incluido): ' + incompleteNames.join(', ') + '.');
+        lines.push('Sin ponderación aún: ' + incompleteNames.join(', ') + '.');
       }
 
       let status = 'neutral';
@@ -279,16 +274,16 @@
 
       if (needDirect <= 10) {
         status = 'ok';
-        badge = '✓ Eximición asegurada';
-        summaryLine = 'Eximición asegurada (' + fmt(evaluatedPct) + ' % evaluado)';
+        badge = '✓ Asegurado';
+        summaryLine = 'Eximición asegurada';
       } else if (needEligible > 70) {
         status = 'danger';
-        badge = '✕ Sin alcance a examen';
-        summaryLine = 'No alcanza mínimo de examen';
+        badge = '✕ Sin alcance';
+        summaryLine = 'No alcanza examen';
       } else if (needDirect > 70) {
         status = 'warn';
-        badge = '! Camino a examen';
-        summaryLine = 'Examen: necesitas ' + formatNeeded(needEligible);
+        badge = '! A examen';
+        summaryLine = 'Examen: mín. ' + formatNeeded(needEligible);
       }
 
       return {
@@ -321,7 +316,7 @@
       const tenths = Math.ceil(numerator / (exam * 1000000));
       if (tenths > 70) {
         status = 'danger';
-        badge = '✕ Examen inalcanzable';
+        badge = '✕ Inalcanzable';
         summaryLine = 'Prom. ' + displayGrade + ' · Meta fuera de alcance';
         lines.push('La meta final (' + settings.finalTarget + ') queda fuera de alcance con este porcentaje de examen.');
       } else {
@@ -330,17 +325,17 @@
         lines.push('Nota mínima en el examen (' + settings.examWeight + ' %): ' + minExam + '.');
       }
     } else if (!pass && qualifies) {
-      lines.push('Agrega la ponderación del examen en «Reglas del ramo» para calcular la nota necesaria.');
+      lines.push('Configura el % de examen en «Reglas del ramo» para calcular la nota necesaria.');
     }
 
     if (incompleteNames.length) {
-      lines.push('Sin ponderación todavía (no incluido): ' + incompleteNames.join(', ') + '.');
+      lines.push('Sin ponderación aún: ' + incompleteNames.join(', ') + '.');
     }
 
     const title = (simulated ? 'Simulación · ' : '') + (pass ? 'Te eximes' : qualifies ? 'Vas a examen' : 'Sin derecho a examen');
     return {
       status,
-      badge: (simulated ? 'Simulación · ' : '') + badge,
+      badge: (simulated ? 'Sim. · ' : '') + badge,
       title,
       summaryLine,
       lines,
@@ -363,22 +358,22 @@
   function buildHomeSummary(evaluations) {
     const withData = evaluations.filter(ev => ev.assignedPct > 0 || ev.status === 'error').length;
     if (!withData && state.courses.length === 1 && isBlankCourse(state.courses[0])) {
-      return { homeText: 'Sin evaluaciones ingresadas todavía' };
+      return { homeText: 'Sin evaluaciones aún' };
     }
     const okCount = evaluations.filter(ev => ev.status === 'ok').length;
     const warnCount = evaluations.filter(ev => ev.status === 'warn').length;
     const dangerCount = evaluations.filter(ev => ev.status === 'danger').length;
-    const parts = [state.courses.length + (state.courses.length === 1 ? ' ramo guardado' : ' ramos guardados')];
-    if (okCount) parts.push(okCount + ' eximición');
-    if (warnCount) parts.push(warnCount + ' examen');
-    if (dangerCount) parts.push(dangerCount + ' en riesgo');
+    const parts = [state.courses.length + (state.courses.length === 1 ? ' ramo' : ' ramos')];
+    if (okCount) parts.push(okCount + ' exim.');
+    if (warnCount) parts.push(warnCount + ' exam.');
+    if (dangerCount) parts.push(dangerCount + ' riesgo');
     return { homeText: parts.join(' · ') };
   }
 
-  // Rendering UI via DOM API
-  function renderOverviewAndTabs(evaluations) {
-    const overviewEl = byId('semesterOverview');
-    const tabsEl = byId('courseTabs');
+  // Unified single course strip + compact summary counts (no duplicate overview + tabs)
+  function renderUnifiedStrip(evaluations) {
+    const countsEl = byId('overviewCounts');
+    const stripEl = byId('courseStrip');
 
     const counts = { ok: 0, warn: 0, danger: 0, neutral: 0 };
     evaluations.forEach(ev => {
@@ -388,46 +383,36 @@
       else counts.neutral++;
     });
 
-    overviewEl.replaceChildren();
-    const head = document.createElement('div');
-    head.className = 'overview-head';
+    countsEl.replaceChildren();
+    const totalPill = document.createElement('span');
+    totalPill.className = 'mono-tag';
+    totalPill.textContent = state.courses.length + (state.courses.length === 1 ? ' RAMO' : ' RAMOS');
+    countsEl.append(totalPill);
 
-    const heading = document.createElement('h3');
-    heading.textContent = 'Resumen general del semestre (' + state.courses.length + (state.courses.length === 1 ? ' ramo)' : ' ramos)');
-
-    const countWrap = document.createElement('div');
-    countWrap.className = 'overview-counts';
-    const pills = [
+    [
       ['ok', counts.ok + ' eximición'],
       ['warn', counts.warn + ' examen'],
-      ['danger', counts.danger + ' en riesgo'],
+      ['danger', counts.danger + ' riesgo'],
       ['neutral', counts.neutral + ' en curso']
-    ];
-    pills.forEach(([cls, text]) => {
+    ].forEach(([cls, text]) => {
       if (text.startsWith('0 ')) return;
       const pill = document.createElement('span');
       pill.className = 'status-pill ' + cls;
       pill.textContent = text;
-      countWrap.append(pill);
+      countsEl.append(pill);
     });
-    if (!countWrap.children.length) {
-      const pill = document.createElement('span');
-      pill.className = 'status-pill neutral';
-      pill.textContent = 'Agrega evaluaciones para ver tu avance';
-      countWrap.append(pill);
-    }
 
-    head.append(heading, countWrap);
-
-    const grid = document.createElement('div');
-    grid.className = 'overview-grid';
-
+    stripEl.replaceChildren();
     state.courses.forEach((course, idx) => {
       const ev = evaluations[idx];
-      const chip = document.createElement('button');
-      chip.type = 'button';
-      chip.className = 'overview-chip' + (course.id === state.activeId ? ' active' : '');
-      chip.addEventListener('click', () => {
+      const visualStatus = ev.status === 'error' ? 'danger' : ev.status;
+
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.role = 'tab';
+      tab.className = 'course-card-tab status-' + visualStatus;
+      tab.setAttribute('aria-selected', String(course.id === state.activeId));
+      tab.addEventListener('click', () => {
         state.activeId = course.id;
         renderAll();
       });
@@ -436,48 +421,22 @@
       title.textContent = course.name || 'Ramo ' + (idx + 1);
 
       const pill = document.createElement('span');
-      pill.className = 'status-pill ' + (ev.status === 'error' ? 'danger' : ev.status);
+      pill.className = 'status-pill ' + visualStatus;
       pill.textContent = ev.badge;
 
       const detail = document.createElement('small');
       detail.textContent = ev.summaryLine;
 
-      chip.append(title, pill, detail);
-      grid.append(chip);
-    });
-
-    overviewEl.append(head, grid);
-
-    tabsEl.replaceChildren();
-    state.courses.forEach((course, idx) => {
-      const ev = evaluations[idx];
-      const tab = document.createElement('button');
-      tab.type = 'button';
-      tab.role = 'tab';
-      tab.className = 'course-tab';
-      tab.setAttribute('aria-selected', String(course.id === state.activeId));
-      tab.addEventListener('click', () => {
-        state.activeId = course.id;
-        renderAll();
-      });
-
-      const dot = document.createElement('span');
-      dot.className = 'status-dot ' + (ev.status === 'error' ? 'danger' : ev.status);
-      dot.setAttribute('aria-hidden', 'true');
-
-      const label = document.createElement('span');
-      label.textContent = course.name || 'Ramo ' + (idx + 1);
-
-      tab.append(dot, label);
-      tabsEl.append(tab);
+      tab.append(title, pill, detail);
+      stripEl.append(tab);
     });
 
     if (state.courses.length < MAX_COURSES) {
-      const addTab = document.createElement('button');
-      addTab.type = 'button';
-      addTab.className = 'btn small';
-      addTab.textContent = '+ Nuevo ramo';
-      addTab.addEventListener('click', () => {
+      const addTile = document.createElement('button');
+      addTile.type = 'button';
+      addTile.className = 'course-add-tile';
+      addTile.textContent = '+ Nuevo ramo';
+      addTile.addEventListener('click', () => {
         const next = makeCourse('Ramo ' + (state.courses.length + 1));
         state.courses.push(next);
         state.activeId = next.id;
@@ -486,7 +445,7 @@
         byId('courseName').focus();
         byId('courseName').select();
       });
-      tabsEl.append(addTab);
+      stripEl.append(addTile);
     }
   }
 
@@ -500,8 +459,8 @@
     if (course.rules.direct !== DEFAULT_RULES.direct) parts.push('Exim. ' + course.rules.direct);
     if (course.rules.eligible !== DEFAULT_RULES.eligible) parts.push('Ex. mín. ' + course.rules.eligible);
     if (course.rules.examWeight.trim()) parts.push('Examen ' + course.rules.examWeight.trim() + ' %');
-    if (course.rules.rounding === 'no') parts.push('Sin redondeo');
-    if (course.rules.finalTarget !== DEFAULT_RULES.finalTarget) parts.push('Meta final ' + course.rules.finalTarget);
+    if (course.rules.rounding === 'no') parts.push('Exacto');
+    if (course.rules.finalTarget !== DEFAULT_RULES.finalTarget) parts.push('Final ' + course.rules.finalTarget);
     badge.textContent = parts.length ? parts.join(' · ') : 'Personalizadas';
   }
 
@@ -514,7 +473,7 @@
     const activeIndex = Math.max(0, state.courses.findIndex(c => c.id === course.id));
     const current = evaluations[activeIndex];
 
-    renderOverviewAndTabs(evaluations);
+    renderUnifiedStrip(evaluations);
 
     const pct = Math.max(0, Math.min(100, Math.round(current.evaluatedPct)));
     byId('gradeMeter').value = pct;
@@ -596,7 +555,7 @@
       gradeField.input.value = row[3];
 
       const syncGradeLabel = () => {
-        gradeField.span.textContent = row[2] === 'real' ? 'Nota confirmada' : 'Simular nota';
+        gradeField.span.textContent = row[2] === 'real' ? 'Nota' : 'Simular';
         gradeField.input.placeholder = row[2] === 'real' ? 'Ej. 4,7' : 'Opcional';
       };
       syncGradeLabel();
@@ -620,7 +579,7 @@
       removeBtn.addEventListener('click', () => {
         const hasContent = row.some((v, idx) => idx !== 2 && v.trim() !== '');
         if (hasContent) {
-          showUndo('Se eliminó la evaluación «' + (row[0].trim() || 'Evaluación ' + (index + 1)) + '».', clone(state));
+          showUndo('Se eliminó «' + (row[0].trim() || 'Evaluación ' + (index + 1)) + '».', clone(state));
         }
         course.rows.splice(index, 1);
         if (!course.rows.length) course.rows.push(blankRow());
@@ -646,7 +605,6 @@
     renderRows(focusRowIndex);
   }
 
-  // Public hook so the interactive Malla can add a course in 1 click
   window.ElementalesGrades = {
     addCourseFromCatalog(courseName) {
       const cleanName = String(courseName || '').trim().slice(0, 60);
@@ -670,7 +628,6 @@
     }
   };
 
-  // Event listeners
   byId('courseName').addEventListener('input', event => {
     const course = getActiveCourse();
     course.name = event.target.value.slice(0, 60);
@@ -691,7 +648,7 @@
   byId('resetRules').addEventListener('click', () => {
     const course = getActiveCourse();
     if (!isCustomRules(course.rules)) return;
-    showUndo('Se restablecieron las reglas estándar de «' + (course.name || 'este ramo') + '».', clone(state));
+    showUndo('Se restablecieron las reglas estándar.', clone(state));
     course.rules = { ...DEFAULT_RULES };
     renderAll();
   });
@@ -705,17 +662,17 @@
 
   byId('clear').addEventListener('click', () => {
     const course = getActiveCourse();
-    showUndo('Se limpiaron las evaluaciones de «' + (course.name || 'este ramo') + '».', clone(state));
+    showUndo('Se limpió «' + (course.name || 'este ramo') + '».', clone(state));
     course.rows = [blankRow()];
     renderRows(0);
   });
 
   byId('example').addEventListener('click', () => {
     const course = getActiveCourse();
-    showUndo('Se cargó un ejemplo en «' + (course.name || 'este ramo') + '».', clone(state));
+    showUndo('Se cargó un ejemplo.', clone(state));
     course.rows = EXAMPLE_ROWS.map(row => [...row]);
     if (!course.name || /^Ramo \d+$/.test(course.name)) {
-      course.name = 'Cálculo Diferencial (ejemplo)';
+      course.name = 'Cálculo Diferencial';
     }
     renderAll();
   });
@@ -732,8 +689,7 @@
 
   byId('deleteCourse').addEventListener('click', () => {
     const course = getActiveCourse();
-    const label = course.name || 'este ramo';
-    showUndo('Se eliminó «' + label + '».', clone(state));
+    showUndo('Se eliminó «' + (course.name || 'este ramo') + '».', clone(state));
     if (state.courses.length > 1) {
       const idx = state.courses.findIndex(c => c.id === course.id);
       state.courses.splice(idx, 1);
@@ -755,7 +711,6 @@
 
   byId('dismissUndo').addEventListener('click', clearUndo);
 
-  // Export & Import JSON backups
   byId('exportGrades').addEventListener('click', () => {
     const now = new Date();
     const dateStamp = [
@@ -791,7 +746,7 @@
     const file = importInput.files?.[0];
     if (!file) return;
     if (file.size > MAX_IMPORT_BYTES) {
-      showUndo('El archivo supera el tamaño máximo permitido (256 KB).', clone(state));
+      showUndo('El archivo supera el límite de 256 KB.', clone(state));
       return;
     }
     const reader = new FileReader();
@@ -805,7 +760,7 @@
         showUndo('Se importaron ' + state.courses.length + (state.courses.length === 1 ? ' ramo.' : ' ramos.'), previous);
         renderAll();
       } catch {
-        showUndo('No se pudo importar: el archivo no tiene un formato de respaldo válido de Elementales UV.', clone(state));
+        showUndo('Archivo inválido: selecciona un respaldo JSON de Elementales UV.', clone(state));
       }
     };
     reader.readAsText(file);

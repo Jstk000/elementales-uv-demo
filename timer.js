@@ -86,6 +86,15 @@
     }));
   }
 
+  function syncPresets() {
+    const currentKey = byId('study').value + '-' + byId('rest').value + '-' + byId('cycles').value;
+    const locked = state === 'running' || state === 'paused';
+    document.querySelectorAll('[data-preset]').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.preset === currentKey));
+      btn.disabled = locked;
+    });
+  }
+
   function playNote(freq, startOffset, length) {
     if (!audio || audio.state !== 'running') return;
     const now = audio.currentTime + startOffset;
@@ -116,7 +125,7 @@
       ? ' · ' + prefs.todayBlocks + (prefs.todayBlocks === 1 ? ' bloque' : ' bloques')
       : '';
     const strong = document.createElement('span');
-    strong.textContent = prefs.todayMinutes + ' min estudiados' + blocksText;
+    strong.textContent = prefs.todayMinutes + ' min' + blocksText;
     el.replaceChildren('Hoy: ', strong);
     emitState();
   }
@@ -125,23 +134,22 @@
     const muteBtn = byId('mute');
     if (!muteBtn) return;
     muteBtn.setAttribute('aria-pressed', String(prefs.muted));
-    muteBtn.textContent = prefs.muted ? 'Sonido: silenciado' : 'Sonido: sí';
+    muteBtn.textContent = prefs.muted ? 'Sonido: no' : 'Sonido: sí';
   }
 
   function paint() {
     const seconds = Math.ceil(Math.max(0, left) / 1000);
     const clockText = [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
-    const clockChanged = clockText !== lastClock;
-    if (clockChanged) {
+    if (clockText !== lastClock) {
       byId('clock').textContent = clockText;
       lastClock = clockText;
     }
 
     const phaseTitle = state === 'ended'
-      ? 'Pomodoro terminado'
+      ? 'Sesión terminada'
       : state === 'idle'
         ? 'Listo para estudiar'
-        : (period === 'study' ? 'Estudio' : 'Descanso') + (state === 'paused' ? ' en pausa' : '');
+        : (period === 'study' ? 'Estudio' : 'Descanso') + (state === 'paused' ? ' · en pausa' : '');
 
     if (byId('phase').textContent !== phaseTitle) {
       byId('phase').textContent = phaseTitle;
@@ -152,7 +160,7 @@
       byId('cycle').textContent = cycleText;
     }
 
-    const runLabel = { idle: 'Iniciar', running: 'Pausar', paused: 'Continuar', ended: 'Iniciar otra sesión' }[state];
+    const runLabel = { idle: 'Iniciar', running: 'Pausar', paused: 'Continuar', ended: 'Nueva sesión' }[state];
     if (byId('run').textContent !== runLabel) {
       byId('run').textContent = runLabel;
     }
@@ -160,13 +168,14 @@
     const active = state === 'running' || state === 'paused';
     byId('skip').hidden = !active;
     SETTINGS.forEach(id => { byId(id).disabled = active; });
+    syncPresets();
 
     const totalCycles = value('cycles');
     const studyMin = value('study');
     const restMin = value('rest');
     const planText = totalCycles === 1
-      ? studyMin + ' min de estudio · 1 bloque continuo.'
-      : totalCycles * studyMin + ' min de estudio · ' + (totalCycles - 1) * restMin + ' min de descanso entre ciclos.';
+      ? studyMin + ' min continuos'
+      : totalCycles * studyMin + ' min de estudio · ' + (totalCycles - 1) * restMin + ' min de descanso';
     if (byId('plan').textContent !== planText) {
       byId('plan').textContent = planText;
     }
@@ -239,6 +248,21 @@
     left = deadline - now;
     paint();
   }
+
+  document.querySelectorAll('[data-preset]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (state === 'running' || state === 'paused') return;
+      const [s, r, c] = btn.dataset.preset.split('-');
+      byId('study').value = s;
+      byId('rest').value = r;
+      byId('cycles').value = c;
+      prefs.study = s;
+      prefs.rest = r;
+      prefs.cycles = c;
+      savePrefs();
+      reset();
+    });
+  });
 
   byId('run').addEventListener('click', () => {
     if (state === 'running') {

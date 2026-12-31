@@ -34,7 +34,7 @@ function isSafeHttpsUrl(raw) {
       themeBtn.setAttribute('aria-label', dark ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
-    if (metaTheme) metaTheme.setAttribute('content', dark ? '#1a171a' : '#851925');
+    if (metaTheme) metaTheme.setAttribute('content', dark ? '#171420' : '#ffffff');
   }
 
   syncThemeUI(document.documentElement.classList.contains('dark'));
@@ -68,15 +68,9 @@ function isSafeHttpsUrl(raw) {
         setMenu(false);
       }
     });
-    document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && nav.classList.contains('open')) {
-        setMenu(false);
-        menuBtn.focus();
-      }
-    });
   }
 
-  // Multi-view separated tab router (#inicio, #materiales, #calculadora, #pomodoro, #comunidad)
+  // Multi-view separated router
   const VIEWS = ['inicio', 'materiales', 'calculadora', 'pomodoro', 'comunidad'];
   const ALIAS_MAP = {
     '': 'inicio',
@@ -90,12 +84,11 @@ function isSafeHttpsUrl(raw) {
     proyecto: 'comunidad'
   };
 
-  let activeView = 'inicio';
-
   function activateView(rawHash, options = {}) {
     const cleanHash = String(rawHash || '').replace(/^#/, '').toLowerCase();
     const targetView = ALIAS_MAP[cleanHash] || 'inicio';
-    activeView = targetView;
+
+    closeDrawer(false);
 
     VIEWS.forEach(viewId => {
       const section = byId(viewId);
@@ -138,16 +131,8 @@ function isSafeHttpsUrl(raw) {
     activateView(location.hash, { updateHash: false });
   });
 
-  window.ElementalesRouter = {
-    go(viewName) {
-      activateView(viewName);
-    }
-  };
-
-  activateView(location.hash || '#inicio', { updateHash: false, scrollTop: false });
-
   // =========================================================================
-  // INTERACTIVE MALLA CURRICULAR & COLLECTIONS
+  // INTERACTIVE MALLA CURRICULAR & SLIDE-OVER DRAWER
   // =========================================================================
   const catalog = window.ELEMENTALES_CATALOG || { areas: {}, semesters: [], collections: [] };
 
@@ -157,6 +142,7 @@ function isSafeHttpsUrl(raw) {
   let searchQuery = '';
   let activeSemesterNum = 1;
   let selectedCourseId = null;
+  let lastTriggerEl = null;
 
   function courseMaterialInfo(course, semester) {
     const hasDirect = isSafeHttpsUrl(course.url);
@@ -165,32 +151,35 @@ function isSafeHttpsUrl(raw) {
       return {
         kind: 'direct',
         available: true,
-        badge: 'Material directo',
+        shortLabel: '● Drive',
+        badge: 'Carpeta directa',
         url: course.url,
         semesterUrl: hasSemester ? semester.folderUrl : '',
-        cta: 'Abrir carpeta del ramo en Drive ↗',
-        explanation: 'Este ramo cuenta con carpeta propia en Google Drive con guías, apuntes y material de apoyo.'
+        cta: 'Abrir carpeta del ramo ↗',
+        explanation: 'Carpeta propia en Google Drive con apuntes, guías y evaluaciones.'
       };
     }
     if (hasSemester) {
       return {
         kind: 'semester',
         available: true,
+        shortLabel: '○ Semestre',
         badge: 'En carpeta semestral',
         url: semester.folderUrl,
         semesterUrl: '',
         cta: 'Abrir ' + semester.title + ' en Drive ↗',
-        explanation: 'El material de este ramo está disponible dentro de la carpeta general de ' + semester.title + ' en Google Drive.'
+        explanation: 'Disponible dentro de la carpeta general de ' + semester.title + ' en Google Drive.'
       };
     }
     return {
       kind: 'soon',
       available: false,
+      shortLabel: '· Próximo',
       badge: 'Próximamente',
       url: '',
       semesterUrl: '',
       cta: '',
-      explanation: 'Todavía estamos reuniendo guías y apuntes de este ramo. Si ya lo cursaste, puedes enviarnos tu material para habilitarlo en la malla.'
+      explanation: 'Aún estamos reuniendo apuntes de este ramo. Si ya lo cursaste, puedes aportarlos a la comunidad.'
     };
   }
 
@@ -202,6 +191,148 @@ function isSafeHttpsUrl(raw) {
     }
     return null;
   }
+
+  function closeDrawer(restoreFocus = true) {
+    const drawer = byId('courseDrawer');
+    const backdrop = byId('drawerBackdrop');
+    const wasOpen = drawer && !drawer.hidden;
+    if (drawer) drawer.hidden = true;
+    if (backdrop) backdrop.hidden = true;
+    if (selectedCourseId) {
+      selectedCourseId = null;
+      document.querySelectorAll('.malla-node[aria-pressed="true"]').forEach(btn => {
+        btn.setAttribute('aria-pressed', 'false');
+      });
+    }
+    if (wasOpen && restoreFocus && lastTriggerEl && lastTriggerEl.isConnected) {
+      lastTriggerEl.focus();
+    }
+    lastTriggerEl = null;
+  }
+
+  function openDrawer(courseId, triggerEl) {
+    const drawer = byId('courseDrawer');
+    const backdrop = byId('drawerBackdrop');
+    const found = findCourseEntry(courseId);
+    if (!drawer || !backdrop || !found) return;
+
+    selectedCourseId = courseId;
+    lastTriggerEl = triggerEl || null;
+
+    document.querySelectorAll('.malla-node').forEach(btn => {
+      btn.setAttribute('aria-pressed', String(btn.dataset.courseId === courseId));
+    });
+
+    const { course, semester } = found;
+    const info = courseMaterialInfo(course, semester);
+    const areaMeta = catalog.areas[course.area] || { label: 'Asignatura' };
+
+    drawer.replaceChildren();
+
+    const head = document.createElement('div');
+    head.className = 'drawer-head';
+
+    const semTag = document.createElement('span');
+    semTag.className = 'mono-tag';
+    semTag.textContent = 'SEMESTRE ' + semester.roman + ' · AÑO ' + semester.year;
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'control';
+    closeBtn.setAttribute('aria-label', 'Cerrar detalle');
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', () => closeDrawer(true));
+
+    head.append(semTag, closeBtn);
+
+    const meta = document.createElement('div');
+    meta.className = 'drawer-meta';
+
+    const areaTag = document.createElement('span');
+    areaTag.className = 'area-tag ' + course.area;
+    areaTag.textContent = areaMeta.label;
+
+    const statusPill = document.createElement('span');
+    statusPill.className = 'status-pill ' + (info.kind === 'direct' ? 'ok' : info.kind === 'semester' ? 'neutral' : 'warn');
+    statusPill.textContent = info.badge;
+
+    meta.append(areaTag, statusPill);
+
+    if (course.code) {
+      const code = document.createElement('span');
+      code.className = 'malla-code';
+      code.textContent = course.code;
+      meta.append(code);
+    }
+
+    const title = document.createElement('h3');
+    title.id = 'drawerTitle';
+    title.textContent = course.name;
+
+    const desc = document.createElement('p');
+    desc.textContent = info.explanation;
+
+    const actions = document.createElement('div');
+    actions.className = 'drawer-actions';
+
+    if (info.url) {
+      const driveLink = document.createElement('a');
+      driveLink.className = 'btn primary';
+      driveLink.href = info.url;
+      driveLink.target = '_blank';
+      driveLink.rel = 'noopener noreferrer';
+      driveLink.textContent = info.cta;
+      actions.append(driveLink);
+
+      if (info.semesterUrl && info.semesterUrl !== info.url) {
+        const semLink = document.createElement('a');
+        semLink.className = 'btn';
+        semLink.href = info.semesterUrl;
+        semLink.target = '_blank';
+        semLink.rel = 'noopener noreferrer';
+        semLink.textContent = 'Carpeta de ' + semester.title + ' ↗';
+        actions.append(semLink);
+      }
+    } else {
+      const mailLink = document.createElement('a');
+      mailLink.className = 'btn primary';
+      mailLink.href = 'mailto:elementalesuv@gmail.com?subject=' + encodeURIComponent('Aporte de material: ' + course.name + ' (Semestre ' + semester.roman + ')');
+      mailLink.textContent = 'Aportar material de este ramo';
+      actions.append(mailLink);
+    }
+
+    const calcBtn = document.createElement('button');
+    calcBtn.type = 'button';
+    calcBtn.className = 'btn';
+    calcBtn.textContent = '+ Agregar a mi Calculadora';
+    calcBtn.addEventListener('click', () => {
+      if (window.ElementalesGrades && typeof window.ElementalesGrades.addCourseFromCatalog === 'function') {
+        window.ElementalesGrades.addCourseFromCatalog(course.name);
+        activateView('#calculadora');
+      }
+    });
+    actions.append(calcBtn);
+
+    drawer.append(head, meta, title, desc, actions);
+
+    backdrop.hidden = false;
+    drawer.hidden = false;
+    closeBtn.focus();
+  }
+
+  const backdropEl = byId('drawerBackdrop');
+  if (backdropEl) backdropEl.addEventListener('click', () => closeDrawer(true));
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    const drawer = byId('courseDrawer');
+    if (drawer && !drawer.hidden) {
+      closeDrawer(true);
+    } else if (nav && nav.classList.contains('open')) {
+      setMenu(false);
+      if (menuBtn) menuBtn.focus();
+    }
+  });
 
   function getFilteredSemesters() {
     const terms = searchQuery.trim() ? plain(searchQuery.trim()).split(/\s+/) : [];
@@ -238,132 +369,13 @@ function isSafeHttpsUrl(raw) {
     return results;
   }
 
-  function renderInspector() {
-    const inspector = byId('courseInspector');
-    if (!inspector) return;
-
-    const found = selectedCourseId ? findCourseEntry(selectedCourseId) : null;
-    if (!found) {
-      inspector.className = 'course-inspector';
-      const title = document.createElement('strong');
-      title.textContent = 'Selecciona cualquier ramo de la malla';
-      const p = document.createElement('p');
-      p.textContent = 'Al hacer clic en un ramo verás si tiene carpeta directa o carpeta semestral en Google Drive, y podrás agregarlo a tu Calculadora de notas con un clic.';
-      inspector.replaceChildren(title, p);
-      return;
-    }
-
-    const { course, semester } = found;
-    const info = courseMaterialInfo(course, semester);
-    const areaMeta = catalog.areas[course.area] || { label: 'Asignatura' };
-
-    inspector.className = 'course-inspector' + (info.available ? ' has-material' : '');
-    inspector.replaceChildren();
-
-    const top = document.createElement('div');
-    top.className = 'inspector-top';
-
-    const left = document.createElement('div');
-    const meta = document.createElement('div');
-    meta.className = 'inspector-meta';
-
-    const semBadge = document.createElement('span');
-    semBadge.className = 'count';
-    semBadge.textContent = 'Semestre ' + semester.roman + ' · ' + semester.year + '° Año';
-
-    const areaTag = document.createElement('span');
-    areaTag.className = 'area-tag ' + course.area;
-    areaTag.textContent = areaMeta.label;
-
-    const statusPill = document.createElement('span');
-    statusPill.className = 'status-pill ' + (info.kind === 'direct' ? 'ok' : info.kind === 'semester' ? 'neutral' : 'warn');
-    statusPill.textContent = info.kind === 'direct' ? '✓ ' + info.badge : info.kind === 'semester' ? '✓ ' + info.badge : info.badge;
-
-    meta.append(semBadge, areaTag, statusPill);
-
-    if (course.code) {
-      const codeEl = document.createElement('span');
-      codeEl.className = 'malla-code';
-      codeEl.textContent = 'Sigla: ' + course.code;
-      meta.append(codeEl);
-    }
-
-    const h3 = document.createElement('h3');
-    h3.textContent = course.name;
-
-    left.append(meta, h3);
-
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'text-btn';
-    closeBtn.textContent = 'Cerrar detalle';
-    closeBtn.addEventListener('click', () => {
-      selectedCourseId = null;
-      renderMalla();
-    });
-
-    top.append(left, closeBtn);
-
-    const desc = document.createElement('p');
-    desc.textContent = info.explanation;
-
-    const actions = document.createElement('div');
-    actions.className = 'actions';
-
-    if (info.url) {
-      const driveLink = document.createElement('a');
-      driveLink.className = 'btn primary';
-      driveLink.href = info.url;
-      driveLink.target = '_blank';
-      driveLink.rel = 'noopener noreferrer';
-      driveLink.textContent = info.cta;
-      actions.append(driveLink);
-
-      if (info.semesterUrl && info.semesterUrl !== info.url) {
-        const semLink = document.createElement('a');
-        semLink.className = 'btn small';
-        semLink.href = info.semesterUrl;
-        semLink.target = '_blank';
-        semLink.rel = 'noopener noreferrer';
-        semLink.textContent = 'Ver carpeta de ' + semester.title + ' ↗';
-        actions.append(semLink);
-      }
-    } else {
-      const mailLink = document.createElement('a');
-      mailLink.className = 'btn primary';
-      mailLink.href = 'mailto:elementalesuv@gmail.com?subject=' + encodeURIComponent('Aporte de material: ' + course.name + ' (Semestre ' + semester.roman + ')');
-      mailLink.textContent = 'Aportar material de este ramo';
-      actions.append(mailLink);
-    }
-
-    const addCalcBtn = document.createElement('button');
-    addCalcBtn.type = 'button';
-    addCalcBtn.className = 'btn';
-    addCalcBtn.textContent = '+ Agregar a mi Calculadora';
-    addCalcBtn.addEventListener('click', () => {
-      if (window.ElementalesGrades && typeof window.ElementalesGrades.addCourseFromCatalog === 'function') {
-        window.ElementalesGrades.addCourseFromCatalog(course.name, course.code);
-        activateView('#calculadora');
-      }
-    });
-    actions.append(addCalcBtn);
-
-    inspector.append(top, desc, actions);
-  }
-
   function createCourseNode(course, semester, info) {
     const btn = document.createElement('button');
     btn.type = 'button';
+    btn.dataset.courseId = course.id;
     btn.className = 'malla-node area-' + course.area + (info.available ? '' : ' is-upcoming');
     btn.setAttribute('aria-pressed', String(course.id === selectedCourseId));
-    btn.addEventListener('click', () => {
-      selectedCourseId = course.id;
-      renderMalla();
-      const inspector = byId('courseInspector');
-      if (inspector) {
-        inspector.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'nearest' });
-      }
-    });
+    btn.addEventListener('click', () => openDrawer(course.id, btn));
 
     const title = document.createElement('span');
     title.className = 'malla-node-title';
@@ -372,11 +384,10 @@ function isSafeHttpsUrl(raw) {
     const foot = document.createElement('span');
     foot.className = 'malla-node-foot';
 
-    const badge = document.createElement('span');
-    badge.className = 'malla-badge ' + info.kind;
-    badge.textContent = info.kind === 'direct' ? '✓ Directo' : info.kind === 'semester' ? '✓ En semestre' : 'Próximamente';
-
-    foot.append(badge);
+    const stateSpan = document.createElement('span');
+    stateSpan.className = 'malla-state ' + info.kind;
+    stateSpan.textContent = info.shortLabel;
+    foot.append(stateSpan);
 
     if (course.code) {
       const code = document.createElement('span');
@@ -407,17 +418,9 @@ function isSafeHttpsUrl(raw) {
     if (yearJumps) yearJumps.hidden = mallaViewMode !== 'full' || totalCourses === 0;
 
     matchesEl.textContent = totalCourses
-      ? totalCourses + (totalCourses === 1 ? ' ramo encontrado' : ' ramos encontrados') + ' en ' + filtered.length + (filtered.length === 1 ? ' semestre' : ' semestres')
-      : 'Sin coincidencias en la malla para el filtro actual.';
+      ? totalCourses + (totalCourses === 1 ? ' ramo' : ' ramos') + ' · ' + filtered.length + (filtered.length === 1 ? ' semestre' : ' semestres')
+      : '0 ramos encontrados';
 
-    // Auto-select single match so user immediately sees action button
-    if (totalCourses === 1 && !selectedCourseId) {
-      selectedCourseId = filtered[0].items[0].course.id;
-    }
-
-    renderInspector();
-
-    // Update mode toggle button states
     const fullBtn = byId('viewModeFull');
     const singleBtn = byId('viewModeSingle');
     if (fullBtn) fullBtn.setAttribute('aria-pressed', String(mallaViewMode === 'full'));
@@ -442,10 +445,10 @@ function isSafeHttpsUrl(raw) {
         const tab = document.createElement('button');
         tab.type = 'button';
         tab.role = 'tab';
-        tab.className = 'chip';
+        tab.className = 'sem-tab';
         tab.setAttribute('aria-pressed', String(sem.num === activeSemesterNum));
         tab.setAttribute('aria-selected', String(sem.num === activeSemesterNum));
-        tab.textContent = 'Semestre ' + sem.roman + ' (' + entry.items.length + ')';
+        tab.textContent = 'Sem. ' + sem.roman;
         tab.addEventListener('click', () => {
           activeSemesterNum = sem.num;
           renderMalla();
@@ -460,10 +463,10 @@ function isSafeHttpsUrl(raw) {
       wrapPanel.className = 'panel';
 
       const head = document.createElement('div');
-      head.className = 'overview-head';
+      head.className = 'collections-head';
 
       const h3 = document.createElement('h3');
-      h3.textContent = sem.title + ' · ' + sem.year + '° Año';
+      h3.textContent = sem.title + ' · Año ' + sem.year;
       head.append(h3);
 
       if (isSafeHttpsUrl(sem.folderUrl)) {
@@ -472,33 +475,29 @@ function isSafeHttpsUrl(raw) {
         driveBtn.href = sem.folderUrl;
         driveBtn.target = '_blank';
         driveBtn.rel = 'noopener noreferrer';
-        driveBtn.textContent = 'Abrir carpeta de ' + sem.title + ' en Drive ↗';
+        driveBtn.textContent = 'Carpeta del semestre ↗';
         head.append(driveBtn);
       } else {
         const soonPill = document.createElement('span');
         soonPill.className = 'status-pill neutral';
-        soonPill.textContent = 'Material próximamente';
+        soonPill.textContent = 'Próximamente';
         head.append(soonPill);
       }
 
       const grid = document.createElement('div');
       grid.className = 'semester-focus-grid';
-      grid.setAttribute('aria-label', sem.title);
-
       currentEntry.items.forEach(({ course, info }) => {
         grid.append(createCourseNode(course, sem, info));
       });
 
-      wrapPanel.append(head, document.createElement('br'), grid);
+      wrapPanel.append(head, grid);
       board.append(wrapPanel);
       return;
     }
 
-    // Full horizontal 11-semester curriculum view
     picker.hidden = true;
     const scroller = document.createElement('div');
     scroller.className = 'malla-scroll';
-    scroller.id = 'mallaScroller';
 
     const columns = document.createElement('div');
     columns.className = 'malla-columns';
@@ -520,7 +519,7 @@ function isSafeHttpsUrl(raw) {
       strong.textContent = 'Semestre ' + sem.roman;
 
       const yearSmall = document.createElement('small');
-      yearSmall.textContent = sem.year + '° Año';
+      yearSmall.textContent = 'Año ' + sem.year;
 
       titleRow.append(strong, yearSmall);
       head.append(titleRow);
@@ -531,7 +530,7 @@ function isSafeHttpsUrl(raw) {
         driveLink.href = sem.folderUrl;
         driveLink.target = '_blank';
         driveLink.rel = 'noopener noreferrer';
-        driveLink.textContent = 'Carpeta del semestre ↗';
+        driveLink.textContent = 'Drive del semestre ↗';
         head.append(driveLink);
       }
 
@@ -562,53 +561,39 @@ function isSafeHttpsUrl(raw) {
       card.target = '_blank';
       card.rel = 'noopener noreferrer';
 
+      const copy = document.createElement('div');
       const small = document.createElement('small');
       small.textContent = col.kicker || 'COLECCIÓN';
       const strong = document.createElement('strong');
       strong.textContent = col.title;
       const p = document.createElement('p');
       p.textContent = col.description || '';
+      copy.append(small, strong, p);
+
       const cta = document.createElement('span');
       cta.className = 'folder-cta';
-      cta.textContent = 'Abrir en Drive ↗';
+      cta.textContent = 'Drive ↗';
 
-      card.append(small, strong, p, cta);
+      card.append(copy, cta);
       grid.append(card);
     });
-
-    // Contribution card
-    const contrib = document.createElement('a');
-    contrib.className = 'collection-card';
-    contrib.href = 'mailto:elementalesuv@gmail.com?subject=' + encodeURIComponent('Aporte de material para la malla Elementales UV');
-
-    const cSmall = document.createElement('small');
-    cSmall.textContent = 'COLABORACIÓN';
-    const cStrong = document.createElement('strong');
-    cStrong.textContent = 'Aporta material de otros semestres';
-    const cDesc = document.createElement('p');
-    cDesc.textContent = '¿Tienes guías, resúmenes o pruebas de semestres IV al XI? Compártelos para ayudar a las próximas generaciones.';
-    const cCta = document.createElement('span');
-    cCta.className = 'folder-cta';
-    cCta.textContent = 'Enviar material por correo →';
-
-    contrib.append(cSmall, cStrong, cDesc, cCta);
-    grid.append(contrib);
   }
 
-  // Update home catalog stats dynamically
-  const homeCatalogSummary = byId('homeCatalogSummary');
-  if (homeCatalogSummary && catalog.semesters.length) {
-    let availableCount = 0;
-    catalog.semesters.forEach(sem => {
-      sem.courses.forEach(course => {
-        if (courseMaterialInfo(course, sem).available) availableCount++;
-      });
+  // Home catalog stats
+  let availableCount = 0;
+  catalog.semesters.forEach(sem => {
+    sem.courses.forEach(course => {
+      if (courseMaterialInfo(course, sem).available) availableCount++;
     });
-    const colCount = (catalog.collections || []).length;
-    homeCatalogSummary.textContent = availableCount + ' ramos con material activo · ' + colCount + ' colecciones';
+  });
+  const activeCountEl = byId('homeActiveCourses');
+  if (activeCountEl) activeCountEl.textContent = String(availableCount);
+  const homeCatalogSummary = byId('homeCatalogSummary');
+  if (homeCatalogSummary) {
+    homeCatalogSummary.textContent = availableCount + ' con Drive · ' + (catalog.collections || []).length + ' colecciones';
   }
 
-  // Bind malla filter controls
+  // Bind Malla controls
   const queryInput = byId('query');
   const areaSelect = byId('areaFilter');
   const clearFiltersBtn = byId('clearFilters');
@@ -640,26 +625,13 @@ function isSafeHttpsUrl(raw) {
 
   const viewFullBtn = byId('viewModeFull');
   const viewSingleBtn = byId('viewModeSingle');
-  if (viewFullBtn) {
-    viewFullBtn.addEventListener('click', () => {
-      mallaViewMode = 'full';
-      renderMalla();
-    });
-  }
-  if (viewSingleBtn) {
-    viewSingleBtn.addEventListener('click', () => {
-      mallaViewMode = 'single';
-      renderMalla();
-    });
-  }
+  if (viewFullBtn) viewFullBtn.addEventListener('click', () => { mallaViewMode = 'full'; renderMalla(); });
+  if (viewSingleBtn) viewSingleBtn.addEventListener('click', () => { mallaViewMode = 'single'; renderMalla(); });
 
   document.querySelectorAll('[data-jump-sem]').forEach(btn => {
     btn.addEventListener('click', () => {
-      const semNum = Number(btn.dataset.jumpSem);
-      const col = byId('malla-sem-' + semNum);
-      if (col) {
-        col.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
-      }
+      const col = byId('malla-sem-' + Number(btn.dataset.jumpSem));
+      if (col) col.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
     });
   });
 
@@ -667,7 +639,6 @@ function isSafeHttpsUrl(raw) {
     searchQuery = '';
     areaFilter = '';
     availFilter = 'all';
-    selectedCourseId = null;
     if (queryInput) queryInput.value = '';
     if (areaSelect) areaSelect.value = '';
     document.querySelectorAll('[data-avail]').forEach(btn => {
@@ -681,12 +652,12 @@ function isSafeHttpsUrl(raw) {
 
   renderCollections();
   renderMalla();
+  activateView(location.hash || '#inicio', { updateHash: false, scrollTop: false });
 
-  // Live summaries on Inicio + Nav Pomodoro badge
+  // Live summaries & nav badge
   window.addEventListener('elementales:grades-changed', event => {
     const el = byId('homeCalcSummary');
-    if (!el || !event.detail) return;
-    el.textContent = event.detail.homeText;
+    if (el && event.detail) el.textContent = event.detail.homeText;
   });
 
   window.addEventListener('elementales:timer-state', event => {
@@ -694,34 +665,29 @@ function isSafeHttpsUrl(raw) {
     if (!detail) return;
     const homeEl = byId('homePomoSummary');
     if (homeEl) {
-      const blocksText = detail.todayBlocks
-        ? ' (' + detail.todayBlocks + (detail.todayBlocks === 1 ? ' bloque' : ' bloques') + ')'
-        : '';
-      homeEl.textContent = 'Hoy: ' + detail.todayMinutes + ' min estudiados' + blocksText;
+      homeEl.textContent = 'Hoy: ' + detail.todayMinutes + ' min estudiados';
     }
     const badge = byId('navTimerBadge');
     if (badge) {
-      const runningOrPaused = detail.state === 'running' || detail.state === 'paused';
-      badge.hidden = !runningOrPaused;
-      if (runningOrPaused) {
-        badge.textContent = detail.clock;
-      }
+      const active = detail.state === 'running' || detail.state === 'paused';
+      badge.hidden = !active;
+      if (active) badge.textContent = detail.clock;
     }
   });
 
-  // Offline status banner + Inicio pill
+  // Offline indicator
   const offlineBanner = byId('offlineBanner');
   const homeOfflineState = byId('homeOfflineState');
   function syncOnlineStatus() {
     const offline = navigator.onLine === false;
     if (offlineBanner) offlineBanner.hidden = !offline;
-    if (homeOfflineState) homeOfflineState.textContent = offline ? 'Modo sin conexión' : 'Listo sin conexión';
+    if (homeOfflineState) homeOfflineState.textContent = offline ? 'Modo offline' : 'Offline listo';
   }
   window.addEventListener('online', syncOnlineStatus);
   window.addEventListener('offline', syncOnlineStatus);
   syncOnlineStatus();
 
-  // Progressive Web App: Service Worker & Install button
+  // PWA install & Service Worker
   let deferredPrompt = null;
   const installBtn = byId('install');
 
